@@ -497,6 +497,18 @@ async def test_ensure_sources_seeded_reconciles_drifted_rows(session):
     assert rt.enabled is False
 
 
+async def test_retargeted_feed_disables_preexisting_paid_scout(session):
+    from ai_news.models import Source
+    from ai_news.sources.seed import ensure_sources_seeded
+
+    old_scout = Source(key="artificialanalysis", name="Artificial Analysis",
+                       type="web_search", enabled=True, config={})
+    session.add(old_scout)
+    await session.flush()
+    await ensure_sources_seeded(session)
+    assert old_scout.enabled is False
+
+
 # --- get_with_retry (the shared RSS/html fetch helper) ------------------------
 
 

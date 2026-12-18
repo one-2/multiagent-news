@@ -198,9 +198,20 @@ X_ACCOUNT_CONFIG: dict[str, dict[str, str]] = {
     "AndrewCurran_": {"exclude": "replies,retweets"},
 }
 
-# Seeded disabled — adversarial source (see module docstring / sources.md).
+# Seeded disabled. New multi-agent accounts can be enabled individually
+# once there is a budget for polling more timelines.
 X_ACCOUNTS_DISABLED: list[tuple[str, str]] = [
-    ("elder_plinius", "Pliny the Liberator"),
+    ("elder_plinius", "Pliny the Liberator"),  # adversarial source
+    # Verified against first-party sites.
+    ("coop_ai", "Cooperative AI Foundation"),  # cooperativeai.com
+    ("FaramaFound", "Farama Foundation"),  # farama.org
+    ("LangChain", "LangChain"),  # langchain.com
+    ("crewaiinc", "CrewAI"),  # crewai.com
+    ("Fetch_ai", "Fetch.ai"),  # fetch.ai
+    ("agentverse_ai", "Agentverse"),  # fetch.ai
+    ("openclaw", "OpenClaw"),  # openclaw.ai
+    ("aidigest_", "AI Digest / AI Village"),  # theaidigest.org
+    ("mattprd", "Matt Schlicht (Moltbook)"),  # moltbook.com
 ]
 
 # Source keys for handles that used to be seeded and were removed. Seeding is

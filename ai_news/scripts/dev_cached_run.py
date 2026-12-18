@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Cheap dev/test harness: cache a few sources locally and run the pipeline on them.
-
-Usage:
-  python scripts/dev_cached_run.py                  # stub LLM, 3 cached sources, SQLite
-  python scripts/dev_cached_run.py --refresh        # re-fetch & cache the 3 sources
-  python scripts/dev_cached_run.py --live           # use real ANTHROPIC_API_KEY (Haiku)
-  python scripts/dev_cached_run.py --keys a,b,c     # pick specific source keys
-"""
+"""Replay up to three RSS/HTML source snapshots against an isolated database."""
 
 from __future__ import annotations
 
@@ -15,78 +8,167 @@ import asyncio
 import json
 import os
 import sys
+import tempfile
+from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
+
+import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 CACHE_DIR = ROOT / "tests" / "fixtures" / "cached_sources"
-DEFAULT_KEYS = ["aivillage_blog", "swarmchase", "las_papers"]
+DEFAULT_KEYS = ("aivillage_blog", "swarmchase", "las_papers")
 
 
-async def _fetch_and_cache(keys: list[str], refresh: bool) -> dict[str, bytes]:
+def source_url(spec) -> str:
+    cfg = spec.get("config") or {}
+    return cfg.get("feed_url") or cfg.get("index_url") or spec["url"]
+
+
+async def load_snapshots(keys, specs, cache_dir, *, refresh):
     from ai_news.sources.base import get_with_retry
-    from ai_news.sources.seed import SEED_SOURCES
 
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    by_key = {s["key"]: s for s in SEED_SOURCES}
-    cached: dict[str, bytes] = {}
+    snapshots = {}
     for key in keys:
-        spec = by_key.get(key)
-        if not spec:
-            print(f"[warn] unknown source key: {key}")
-            continue
-        cache_file = CACHE_DIR / f"{key}.bin"
-        if cache_file.exists() and not refresh:
-            cached[key] = cache_file.read_bytes()
-            continue
-        url = (spec.get("config") or {}).get("feed_url") or spec.get("url")
-        if not url:
-            continue
-        print(f"[fetch] {key} <- {url}")
-        resp = await get_with_retry(url, timeout=20.0, user_agent="multiagent-news-dev/0.1")
-        cache_file.write_bytes(resp.content)
-        cached[key] = resp.content
-    return cached
+        path = cache_dir / f"{key}.bin"
+        if refresh:
+            response = await get_with_retry(
+                source_url(specs[key]), timeout=20.0, user_agent="multiagent-news-dev/0.1"
+            )
+            # Replace an existing snapshot only after the download completes.
+            with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as temp:
+                temp_path = Path(temp.name)
+                try:
+                    temp.write(response.content)
+                    temp.close()
+                    temp_path.replace(path)
+                finally:
+                    temp_path.unlink(missing_ok=True)
+        snapshots[key] = path.read_bytes()
+    return snapshots
 
 
-async def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--keys", default=",".join(DEFAULT_KEYS), help="Comma-separated source keys (default: 3)")
-    parser.add_argument("--refresh", action="store_true", help="Re-fetch from network and update cache")
-    parser.add_argument("--live", action="store_true", help="Use live Anthropic API (defaults to StubProvider)")
-    args = parser.parse_args()
-
-    keys = [k.strip() for k in args.keys.split(",") if k.strip()][:3]
-    if not args.live:
-        os.environ["ANTHROPIC_API_KEY"] = ""
-    else:
-        os.environ.setdefault("AI_DEFAULT_MODEL", "claude-haiku-5-5")
-
-    db_path = CACHE_DIR / "dev_run.sqlite"
-    os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{db_path}"
-
-    cached = await _fetch_and_cache(keys, refresh=args.refresh)
-    print(f"[cache] loaded {len(cached)} source(s): {list(cached.keys())}")
-
-    from ai_news.db import create_all, init_db, session_scope
-    from ai_news.models import Source
-    from ai_news.pipeline.run import run_daily
-    from ai_news.sources.seed import ensure_sources_seeded
+async def replay(args, keys, snapshots, specs, database_url):
     from sqlalchemy import select
 
-    init_db(os.environ["DATABASE_URL"])
-    await create_all()
-    async with session_scope() as session:
-        await ensure_sources_seeded(session)
-        sources = (await session.execute(select(Source))).scalars().all()
-        for src in sources:
-            src.enabled = src.key in keys
-        await session.commit()
+    from ai_news.db import create_all, dispose_db, init_db, session_scope
+    from ai_news.llm.provider import StubProvider, get_provider
+    from ai_news.models import Item, LlmUsage, Source
+    from ai_news.pipeline.run import run_daily
+    from ai_news.sources import html, rss
+    from ai_news.sources.seed import ensure_sources_seeded
 
-    async with session_scope() as session:
-        summary = await run_daily(session, dry_run=True)
-        print(json.dumps(summary.as_dict(), indent=2))
+    responses = {source_url(specs[key]): snapshots[key] for key in keys}
+
+    async def cached_get(url, **kwargs):
+        if url not in responses:
+            raise RuntimeError(f"No snapshot for {url}")
+        return httpx.Response(200, content=responses[url], request=httpx.Request("GET", url))
+
+    def reject_network(event, arguments):
+        if event in {"socket.connect", "socket.getaddrinfo"}:
+            raise RuntimeError(f"Network access disabled for cached replay ({event})")
+
+    # The command is a short-lived process. An audit hook covers alternate
+    # HTTP clients as well as httpx and is enabled only after explicit refresh.
+    if not args.live:
+        sys.addaudithook(reject_network)
+
+    init_db(database_url)
+    try:
+        await create_all()
+        async with session_scope() as session:
+            await ensure_sources_seeded(session)
+            sources = (await session.execute(select(Source))).scalars().all()
+            for source in sources:
+                source.enabled = source.key in keys
+            await session.commit()
+
+        provider = get_provider() if args.live else StubProvider()
+        with patch.object(rss, "get_with_retry", cached_get), patch.object(
+            html, "get_with_retry", cached_get
+        ):
+            async with session_scope() as session:
+                summary = await run_daily(session, provider=provider, dry_run=True)
+                rows = (await session.execute(
+                    select(Source.key, Item).join(Item, Item.source_id == Source.id)
+                    .order_by(Item.relevance_score.desc(), Item.url)
+                )).all()
+                usage = (await session.execute(select(LlmUsage))).scalars().all()
+                return {
+                    **summary.as_dict(),
+                    "provider": provider.name,
+                    "lookback_days": args.lookback_days,
+                    "usage_records": len(usage),
+                    "recorded_cost_usd": round(sum(row.cost_usd for row in usage), 6),
+                    "sources": {
+                        key: {
+                            "bytes": len(snapshots[key]),
+                            "item_statuses": dict(Counter(
+                                str(item.status) for source, item in rows if source == key
+                            )),
+                        }
+                        for key in keys
+                    },
+                    "selected_items": [
+                        {"source": key, "title": item.title, "url": item.url,
+                         "published_at": item.published_at.isoformat() if item.published_at else None,
+                         "score": item.relevance_score, "blurb": item.blurb}
+                        for key, item in rows if item.issue_id is not None
+                    ],
+                }
+    finally:
+        await dispose_db()
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--keys", default=",".join(DEFAULT_KEYS), help="Up to three RSS/HTML source keys")
+    parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
+    parser.add_argument("--refresh", action="store_true", help="Download and replace the selected snapshots")
+    parser.add_argument("--live", action="store_true", help="Use Anthropic for paid scoring and assembly")
+    parser.add_argument("--lookback-days", type=int, default=3,
+                        help="First-read window. Increase it to audit older snapshots.")
+    args = parser.parse_args()
+    keys = list(dict.fromkeys(k.strip() for k in args.keys.split(",") if k.strip()))
+    if not 1 <= len(keys) <= 3:
+        parser.error("--keys must contain one to three distinct source keys")
+    if not 1 <= args.lookback_days <= 36500:
+        parser.error("--lookback-days must be between 1 and 36500")
+    if args.live and not os.environ.get("ANTHROPIC_API_KEY"):
+        parser.error("--live requires ANTHROPIC_API_KEY")
+
+    # Restrict the replay to the selected sources. These optional stages can
+    # contact other sources or buy model calls even during a pipeline dry run.
+    os.environ.update(
+        MANIFOLD_ENABLED="false", ENGAGEMENT_ENRICH_ENABLED="false",
+        AI_FUNDING_ENABLED="false", ROUNDUP_EXTRACT_ENABLED="false",
+        FIRST_RUN_LOOKBACK_DAYS=str(args.lookback_days), OPENROUTER_API_KEY="",
+    )
+    if args.live:
+        os.environ.setdefault("AI_DEFAULT_MODEL", "claude-haiku-5-5")
+    else:
+        os.environ["ANTHROPIC_API_KEY"] = ""
+
+    from ai_news.sources.seed import SEED_SOURCES
+
+    specs = {s["key"]: s for s in SEED_SOURCES if s["type"] in ("rss", "html")}
+    unsupported = [key for key in keys if key not in specs]
+    if unsupported:
+        parser.error("Unknown or unsupported RSS/HTML source: " + ", ".join(unsupported))
+    if args.refresh:
+        args.cache_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        snapshots = await load_snapshots(keys, specs, args.cache_dir, refresh=args.refresh)
+    except FileNotFoundError as exc:
+        parser.error(f"{exc.filename} is missing. Use --refresh to download the selected sources.")
+
+    with tempfile.TemporaryDirectory(prefix="ai-news-cached-") as temp_dir:
+        database_url = f"sqlite+aiosqlite:///{Path(temp_dir) / 'run.sqlite'}"
+        report = await replay(args, keys, snapshots, specs, database_url)
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

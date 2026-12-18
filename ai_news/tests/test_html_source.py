@@ -40,6 +40,21 @@ def test_parse_index_extracts_title_summary_and_date():
     assert lead.external_id == lead.url  # url is the dedup key
 
 
+def test_parse_index_reads_date_before_link_in_the_same_list_row():
+    items = parse_index(
+        '''<ul>
+        <li><time datetime="2026-10-14">2026-10-14</time><a href="/posts/fleet">Fleet</a></li>
+        <li><a href="/posts/undated">Undated</a></li>
+        </ul>''',
+        base_url="https://swarmcha.se/",
+        link_pattern=r"^/posts/[\w-]+$",
+    )
+    assert [(item.title, item.published_at) for item in items] == [
+        ("Fleet", datetime(2026, 10, 14, tzinfo=timezone.utc)),
+        ("Undated", None),
+    ]
+
+
 def test_parse_index_reads_the_alignment_science_blog_shape():
     """alignment.anthropic.com (seeded by the 2026-09-04 retro) links its posts
     RELATIVELY ("2026/reward-seeker/", older ones "2025/x/index.html") from a

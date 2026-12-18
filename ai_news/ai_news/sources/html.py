@@ -97,6 +97,10 @@ _CLASS_ATTR_RE = re.compile(
 _TITLE_CLASS_RE = re.compile(r"(?:^|[\s_-])(?:title|headline)(?:[\s_-]|$)", re.I)
 _PARA_RE = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S | re.I)
 _TIME_RE = re.compile(r"<time\b([^>]*)>(.*?)</time>", re.S | re.I)
+# Some indexes (swarmcha.se) put the date immediately before the link in
+# the same list row. Require the row boundary so a previous post's date
+# cannot carry over to an undated link.
+_LIST_POST_TIME_RE = re.compile(r"<li\b[^>]*>\s*<time\b([^>]*)>([^<]*)</time>\s*$", re.I)
 # An empty card anchor that names its post only for screen readers
 # (forecastingresearch.org: ``<a href=… aria-label="How Accurate Have AI
 # Progress Forecasts Been So Far?"></a>`` over an unlinked card). The
@@ -359,7 +363,7 @@ def parse_index(
             ),
             "",
         )
-        time_m = _TIME_RE.search(body)
+        time_m = _TIME_RE.search(body) or _LIST_POST_TIME_RE.search(preamble)
         published_at = _parse_date(*time_m.groups()) if time_m else None
 
         if clean_url in by_url:

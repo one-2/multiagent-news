@@ -270,6 +270,10 @@ RETIRED_SOURCE_KEYS: set[str] = {
     "aisi_eu", "aisi_canada", "aisi_korea", "aisi_france",
     "ostp", "nist_ai", "fedreg_ai", "bis", "govuk_ai", "australia_ai",
     "frontier_policy", "oecdai", "cerebras", "nvidia_blog", "nvidia_developer",
+    # Paid web scouts removed when the publication switched to multi-agent
+    # coverage. Existing databases still have their enabled source rows.
+    "arcadiaimpact", "artificialanalysis", "china_labs", "farai",
+    "gradientinstitute", "lawai", "lawfare", "media_paywalled", "microsoft_ai", "rand",
 }
 
 

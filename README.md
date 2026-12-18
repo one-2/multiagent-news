@@ -33,6 +33,21 @@ cd ..
 
 ## Run it for real
 
+To inspect the checked-in multi-agent source snapshots, run this from `ai_news`
+after installing the dependencies above:
+
+```bash
+python scripts/dev_cached_run.py
+python scripts/dev_cached_run.py --lookback-days 365
+```
+
+The replay uses a fresh SQLite database, blocks network access and prints a JSON
+report with per-source counts, selected stories, blurbs and recorded model cost.
+The first command uses the normal three-day ingest window. The second includes
+older snapshot entries for a broader fixture audit. Use `--refresh` to download
+current source snapshots, optionally into a separate `--cache-dir`. `--live`
+uses a paid Anthropic model and may read external pages through model tools.
+
 The app refuses to start without a Postgres `DATABASE_URL` and an
 `ANTHROPIC_API_KEY`. Copy `ai_news/.env.example` to `ai_news/.env` and set
 them. Mailgun is optional: without it, emails are logged instead of sent.
