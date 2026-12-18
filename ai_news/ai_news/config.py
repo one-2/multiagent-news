@@ -451,7 +451,7 @@ EDITOR_ARCHIVE_TOOLS = _env_bool("AI_EDITOR_ARCHIVE_TOOLS", True)
 # Ceiling on client-side tool round-trips per editorial call.
 EDITOR_MAX_TOOL_TURNS = max(1, int(os.getenv("AI_EDITOR_MAX_TOOL_TURNS", "8")))
 # How many Sonnet researchers one editorial call may spawn (0 = tool not offered).
-EDITOR_RESEARCH_MAX_USES = max(0, int(os.getenv("AI_EDITOR_RESEARCH_MAX_USES", "3")))
+EDITOR_RESEARCH_MAX_USES = max(0, int(os.getenv("AI_EDITOR_RESEARCH_MAX_USES", "0")))
 # Web-search budget per spawned researcher (headroom for the 20260209 tool's
 # code-exec filtering — see ASSEMBLY_WEB_SEARCH_MAX_USES). Raised 8→16
 # 2026-08-21 alongside the scoped-scout seed budgets: their failures showed
@@ -556,7 +556,7 @@ BATCH_MAX_WAIT_S = int(os.getenv("AI_BATCH_MAX_WAIT", "7200"))  # 2 hours
 # client-side archive tools (ai_news/archive_tools.py) so it can consult
 # interim editions without them all being stuffed into context. Best-effort: a
 # failed check-in drops its section, never the digest.
-CHECKIN_ENABLED = _env_bool("AI_CHECKIN_ENABLED", True)
+CHECKIN_ENABLED = _env_bool("AI_CHECKIN_ENABLED", False)
 
 
 def _parse_checkin_lookbacks(raw: str | None) -> list[tuple[int, str]]:
@@ -668,7 +668,7 @@ BLURB_REVISE_MAX_INLINE_LINKS = max(
 # (the column recycled its openings and theses daily) traced to a writer that
 # could not see its own recent columns. Off = no column (the section is
 # simply omitted, as on a day the writer declines).
-VIBES_ENABLED = _env_bool("AI_VIBES_ENABLED", True)
+VIBES_ENABLED = _env_bool("AI_VIBES_ENABLED", False)
 # The editorial tier by default (Fable 5.2): it is the edition's one
 # first-person voice, and one small call a day (cost figures:
 # docs/editorial.md, "LLM models and Fable handling"). Back to Opus 5.5:
@@ -754,7 +754,7 @@ QUICK_TAKES_AUTHOR_COOLDOWN_DAYS = max(
 # month is the expected rate. 0 turns the section off at the source (assembly
 # and revise write nothing); the renderers stay a pure read of what an edition
 # stored, so a section already shipped keeps rendering in the archive.
-ICYMI_MAX = max(0, int(os.getenv("AI_ICYMI_MAX", "2")))
+ICYMI_MAX = max(0, int(os.getenv("AI_ICYMI_MAX", "0")))
 # Cap on a reviewer-driven revise REPLACEMENT of the section — roomier than
 # the editor's daily cap for the same reason as QUICK_TAKES_REVISE_MAX (the
 # reviewer explicitly listing pieces is the boss channel). Normalised to at
@@ -771,7 +771,7 @@ ICYMI_REVISE_MAX = (
 # score, cached/in/out cost, a one-clause note); the stories and cards carry
 # the detail. 0 turns the section off at the source (assembly and revise write
 # nothing); the renderers stay a pure read of what an edition stored.
-RELEASES_MAX = max(0, int(os.getenv("AI_RELEASES_MAX", "6")))
+RELEASES_MAX = max(0, int(os.getenv("AI_RELEASES_MAX", "0")))
 # Cap on a reviewer-driven revise REPLACEMENT of the section — roomier than
 # the daily cap (the ICYMI_REVISE_MAX precedent). At least RELEASES_MAX; 0
 # when the section is off.
