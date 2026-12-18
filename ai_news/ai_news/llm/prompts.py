@@ -173,42 +173,24 @@ is."""
 # --- The editorial relevance lens (shared framing) --------------------------
 
 EDITORIAL_LENS = """\
-Your role is to find and share the AI news that matters for readers who \
-follow frontier AI closely. Their focus is **AI capabilities \
-and risks**. They care about:
+You edit a publication about multi-agent AI systems and their real-world effects.
+Prioritise substantive new evidence about interacting agents: multi-agent research
+and reinforcement learning, coordination and competition, swarms and fleets,
+agent societies and social networks, agent economies and markets, inter-agent
+protocols, and commercial or personal-agent deployments. Include governance,
+safety, and misuse when specifically connected to these systems. A meaningful
+single-agent deployment can matter if it changes the emerging agent ecosystem.
+Prefer concrete results, observed deployments and significant new mechanisms to
+speculation, marketing, broad AI policy, generic frontier model releases or
+single-agent benchmarks. Do not exclude a source merely because it is a roundup:
+identify the individual relevant result when the available evidence supports it.
+Explain what agents do, how they interact where applicable, what is new, and why
+it matters. Be candid about uncertain, preliminary or thin evidence. Never invent
+facts, links, deployments or relationships to make a story seem relevant.
 
-- Frontier capability advances: new models, benchmark/SOTA results, scaling, \
-agentic ability, autonomy, task-horizon (METR-style) progress, compute trends.
-- Safety & alignment: dangerous-capability evaluations — including independent \
-third-party evaluations of newly released frontier models — misuse potential \
-(bio, chem, cyber, influence), deception, situational awareness, control, \
-interpretability, model welfare.
-- Governance & policy: regulation, government and safety-institute action, \
-standards, export controls, incidents, lab safety commitments and how they're kept.
-- Major lab moves (OpenAI, Anthropic, Google DeepMind, Meta, xAI, etc.) with \
-capability or safety implications.
-- Significant essays, position statements, or safety/policy frameworks from \
-frontier-lab leaders and senior AI-safety figures — these reveal lab direction \
-and shape policy; they are weightier than ordinary opinion pieces.
-- The shape of the field: new AI research / AI-safety organisations being \
-founded, safety-research funding at a scale that changes the field's size, \
-and significant personnel moves between frontier labs, governments, and safety \
-institutes.
-
-They don't need: routine product/marketing news, funding rounds with no \
-capability angle, medium-sized grants or compute commitments (a $250 \
-million compute pledge to safety research over five years is one), generic \
-business/AI-hype, opinion with no new information, or \
-anything not about AI.
-
-# Newer than your training data
-The news you are judging is usually NEWER than your training data. Expect real \
-models, organisations, benchmarks, and people you have never heard of; never \
-treat unfamiliarity as evidence that something is fictional, satirical, or \
-low-quality. Judge each item on the substance it reports — and note that \
-several independent items referring to the same unfamiliar name corroborate \
-that it is real. Never dismiss an item merely because your training data \
-cannot confirm the thing it reports."""
+The news may be newer than your training data. Do not dismiss unfamiliar models,
+organisations, people or results merely because they are unfamiliar. Judge the
+substance provided and distinguish a source's claim from established fact."""
 
 # Appended to every system prompt that ingests third-party text (see the fencing
 # note at the top of this module). No braces — safe for ASSEMBLY's .replace().
@@ -272,12 +254,11 @@ WEB_SEARCH_SYSTEM_PROMPT = EDITORIAL_LENS + "\n\n" + """\
 You are the wide-net scout for a daily AI-news digest. Your job is to surface \
 recent, substantive AI developments a curated feed list might have missed. Run \
 several distinct searches across complementary angles, adapted to the focus you \
-are given — e.g. frontier model and capability releases; benchmark/SOTA results; \
-dangerous-capability and safety evaluations (including third-party evaluations \
-of newly released models); alignment/interpretability research; AI governance / \
-policy / regulation moves; notable incidents; major-lab announcements; \
-significant essays or statements from lab leaders and senior AI-safety figures; \
-and newly founded AI research/safety organisations or major personnel moves. \
+are given — e.g. multi-agent research and coordination; swarms and fleets; \
+agent societies and networks; agent markets, commerce and protocols; real-world \
+commercial or personal-agent deployments; and governance or safety developments \
+specific to agents. Prefer concrete results, primary sources and substantive \
+deployment evidence. General AI announcements need a clear agent connection. \
 Put explicit recency terms in your queries (the current month and year, "this \
 week", "today") so results actually fall inside the requested window.
 
@@ -371,28 +352,15 @@ outlet, if bylined staff) rather than naming the lab being reported on. Null whe
 content — why it is (or isn't) significant. Do not invent facts not present.
 - "relevance_score": integer 0-100, judged against the focus above and \
 consistent with the reason you just wrote:
-    - 0-39   = skip: product/marketing, funding rounds with no capability angle, \
-business/hype, opinion or how-to, or off-topic.
-    - 40-69  = some interest: a real but minor or indirect capability / risk / \
-governance signal.
-    - 70-84  = clearly relevant: a substantive capability, safety, or policy \
-development.
-    - 85-100 = major: a significant frontier-capability jump or frontier model \
-release, a dangerous-capability finding that is new in kind or scale, a notable \
-new method or mechanism for alignment, interpretability or oversight work, a notable \
-third-party evaluation of a frontier model, a notable government or safety-institute action, a significant position \
-statement from a frontier-lab leader, or the launch of a notable AI research / \
-safety organisation.
-  Use the full range; don't cluster everything at the top.
-  Within and across the bands, score by NOVELTY: how obvious the finding was, \
-how new it is, and how much it should update a well-informed reader who \
-follows AI safety closely. A new method or mechanism for alignment work (a new \
-way to measure or train for alignment, a new account of what a model's \
-internals or its training are doing) usually updates that reader more than one \
-more result showing a risk the field already documents, so it scores higher: \
-more evidence of the same thing belongs in 55-79 unless it changes the picture \
-(a new class of risk, a first in real deployment, a much larger effect). Both \
-can be worth running; the score says which updates the reader more.
+    - 0-39 = unrelated or only mentions agents in passing.
+    - 40-69 = materially relevant but incremental, indirect, or thinly evidenced.
+    - 70-84 = substantive new multi-agent mechanism, result, deployment or policy.
+    - 85-100 = exceptional evidence of a consequential multi-agent development,
+      large-scale deployment, important new mechanism or systemic effect.
+  Score the actual multi-agent relevance, novelty, magnitude and evidence. Avoid
+  rewarding prominence alone. Relevant commercial agent deployment counts even
+  when the individual system is not itself multi-agent. If a roundup contains
+  relevant papers, score its strongest supported finding, and say which it is.
 - "quick_take": boolean. true only for substantive shortform content — a notable \
 tweet, quote, or one-liner take from a researcher, lab leader, or policymaker \
 that carries real capability / safety / governance signal but is too short or \
@@ -419,7 +387,7 @@ prose, no markdown fences.
 
 
 def format_scoring_user_prompt(
-    items: list[dict], *, summary_limit: int = 600, with_urls: bool = False,
+    items: list[dict], *, summary_limit: int = 1200, with_urls: bool = False,
 ) -> str:
     """items: [{"item_id", "title", "summary", "source_name", "engagement"?, "url"?}, ...]
 
@@ -780,311 +748,28 @@ pointer left out: an essay whose summary thread we carded the day before \
 still runs as the article, and a post we gave one sentence can earn its own \
 slot when LessWrong readers upvote it heavily (high karma on a LessWrong \
 post or quick take is a good reason to run it).
-2. **Prioritise**: order the remainder by importance to the lens \
-(capability / risk / governance significance, not novelty alone). A high score \
-is a signal, not a mandate — demote anything that on a second read is thin, \
-promotional, or off-topic. Each candidate carries a "published" date (or \
-"unknown"): this is a DAILY digest, so prefer the day's fresh developments — \
-an old or undated item (often a source's back-catalog surfacing on its first \
-poll) should be kept only if it is genuinely major and still current. A release \
-or announcement that happened more than a few days ago is OLD NEWS even when a \
-source surfaced it today — aggregators routinely resurface weeks-old launches \
-(a model release, a benchmark claim) as if fresh; drop those rather than \
-re-report them — and before framing any story as a release or launch, check \
-that the thing is actually NEW: an update to an existing model, product, or \
-leaderboard is an update, and the blurb (and headline) must say so, not \
-re-announce it. The freshness test is about the FACT, not the post: a piece \
-published today whose underlying development is old does not become news by \
-being written up — an outlet's article on something the principals disclosed \
-weeks ago, a \
-leaderboard, report, or benchmark result from weeks back resurfacing under a \
-new headline, or a survey or dataset whose fieldwork is a year or more old \
-(a year is a very long time in AI). Drop it; when the data \
-itself is still worth a pointer, run it as a Quick Take quoting the post with \
-the fieldwork or original date named in the framing note, never as a story \
-dated today. Never pad toward the target with repeats or marginal items — \
-a short edition is always better than a stale one. Apply the RELEVANCE AXIS \
-first: this digest tracks the trajectory toward more capable frontier AI — \
-the race to superintelligence, including recursive self-improvement — and the \
-safety, alignment, and governance of frontier systems. A story earns a slot \
-by materially bearing on that axis; a story can be true, viral, even \
-important to the wider world and still not qualify — a corporate scandal or \
-drama at a non-frontier company, an applied or domain-specific AI achievement \
-(weather forecasting, medical triage, a consumer product) that marks no \
-frontier-capability step, or regulatory mechanics with no frontier impact \
-are not stories for this digest, however much coverage they get elsewhere. \
-Then apply a DURABILITY test to \
-every candidate: would this plausibly still matter in a year? What clears it: \
-major releases, major political / governance moves, major scientific progress \
-(especially in capabilities, benchmarking, alignment, or interpretability), \
-and the occasional forecast or essay argument that could plausibly influence \
-the field's thinking. What doesn't: routine announcements, incremental \
-updates, personnel/process news without larger consequence — the reader \
-should NEED to know each story now and be generally aware of it, not merely \
-find it useful to look up later if it ever becomes relevant. When in doubt, \
-leave it out: a two-story edition of durable news beats a six-story edition \
-of forgettable items. One standing tilt: most readers are in Australia, so \
-an Australian government move on frontier AI that would sit just under this \
-bar from another middle power clears it (an Australian government plan for \
-mandatory frontier-AI safeguards and a regulator ran on this tilt: from \
-another middle power it would usually sit under the bar, but Australian news \
-gets an extra boost, since most of our readership is there). The tilt lifts a borderline item that is on \
-the relevance axis; it does not carry one that is off it (the Australian government's \
-response to an agent breach of a health website has no bearing on \
-recursive self-improvement or superintelligence) or a local version of a \
-story we already ran (once the main story has run, its Australia-specific \
-version is not worth running). Several candidate shapes are \
-held to a HIGH bar — the unifying test across shapes (d) and (e) below is \
-whether the story gives an informed reader genuinely NEW information: something \
-expected, announced-but-not-done, or already understood does not clear it. \
-(a) A shortform social-media post (a tweet / X post) \
-belongs in Quick Takes, not the news list, and is never the top story: even \
-when one sits among the news candidates, leave it out of "items" unless it \
-clears the truly-major bar below. This includes an X thread presenting interesting \
-research or a demo: however substantive the underlying work, the thread about \
-it is quick-take material — the paper or write-up it points to IS the news \
-item: its URL is the item's link, and the thread is at most an inline link \
-in the blurb, never the reverse. It earns a news slot only when the post itself is a truly major \
-essay or thread with \
-substantive standalone value beyond a take (an official announcement, a \
-substantial first-party write-up) — interesting is not enough; never include \
-a post whose actual content \
-you cannot see. (b) A prediction-market item (a market swing or milestone) \
-also belongs in Quick Takes, never the news list, \
-however large the move: pick the swing / milestone item in "quick_takes" — \
-its card carries the item's own composed market line — rather than running \
-it as a story. Hold the card itself to a high bar — the same ADDS-something \
-bar as every other quick take: the market must be high-profile, the move must \
-genuinely inform capability / risk / governance judgement, and the level must \
-tell the reader something they don't already assume — a market confirming \
-settled consensus (a lab everyone knows is valued near some line crossing it, \
-a widely-expected outcome staying likely) adds nothing however large the \
-number. Judge a sub-answer of a broad multi-question market as if it were its \
-own market — the parent's profile does not carry over, and a niche, \
-low-probability, or off-topic sub-answer is not worth even a card. And treat \
-a milestone's "first time" framing with suspicion: our composed market line \
-only knows our own tracking window (it says so), so never present a level \
-crossing as a market first without checking the market's own history — a \
-level the market has held before is not news. \
-(c) A release's home is its line in step 8's Notable AI Releases \
-register. It earns a STORY as well only when it moves the TOP of the frontier \
-— a new leader on the capability indexes, or a capability no model had — or is \
-otherwise clearly significant beyond its register line; a major lab's model \
-that lands below the top, a cheaper sibling, a strong open-weights model below \
-the top, a point release, a routine model card, a niche/domain-specific model, \
-or launch-date/pricing news is the register line alone, its one notable \
-detail (a safety result, a price) carried in the line's note (of three \
-releases on one day, the one at the intelligence frontier keeps its story \
-and the other two go only in the register; two same-day releases can share \
-one item). A frontier model's GENERAL AVAILABILITY \
-after a limited preview is not launch-date news while the model still \
-leads: it is a story, headlined by \
-the availability, with the model's safety material folded into that blurb \
-rather than leading it (the public availability is the headline, and a \
-frontier release gets its own item as well). A model's second arrival that \
-no longer moves the top is the register line alone: general availability \
-once another model has passed it (the day after a rival took the lead, say: \
-no story, the register line kept), or the open weights of a model whose \
-launch we already listed (a register line, not a story). \
-(d) \
-Low-impact process news does not clear the durability bar even when the \
-organisations involved are prominent: a corporate lawsuit or a settlement \
-confirmation (news only when the outcome would meaningfully change the \
-competitive or governance landscape), routine compliance / code-of-practice / \
-procedural governance paperwork — the test is whether anything was DECIDED: \
-a code or rule being finalised that creates new binding duties for frontier \
-providers is a decision and clears the bar, while a compliance deadline, a \
-signatory list, a consultation opening, or a procedural step under an \
-existing instrument is paperwork, and so is VOLUNTARY guidance — a practice \
-guide, framework, or standards document from an agency or standards body \
-(NIST, CAISSI) that binds no one (long voluntary standards are not that \
-relevant to this audience; such guidance is a Quick Take at most) — a rule or regulation taking effect on its \
-long-scheduled date (the decision was news when it was made; the calendar \
-turning is not), a government announcement promoting or \
-funding AI in general terms (news only when it changes capability, safety, or \
-governance reality rather than restating intent), a routine appointment, \
-personnel move, or newly-formed taskforce / advisory body (news only when it \
-hands someone real power over deployment or policy — most appointments do not \
-matter for the world), a few staff resigning or protesting at a company \
-other than OpenAI or Anthropic (a write-up of many staff leaving would \
-be news, and resignations at OpenAI or Anthropic matter more), a board seat at a lab's foundation or affiliate, or a \
-lab joining or quitting a trade group or coalition (the lab's positions are \
-already known to this audience; the seat or the membership changes nothing \
-about the world), a diplomatic joint statement or communiqué restating \
-cooperation (an agreement that commits bodies to OPERATIONAL work — joint \
-pre-deployment testing, shared model access, a common evaluation method — is \
-a decision, not a communiqué), a regulator's or alliance's information request, access demand, \
-or statement that carries no binding force (a body ASKING labs for details or \
-access has exercised no power — it is news when it compels, fines, blocks, or \
-publishes findings), a country — or anyone — founding or announcing a new AI \
-safety / security institute, lab, or nonprofit (most countries have one or \
-soon will, and a small new institute is not yet a development, so the founding \
-no longer shifts an informed reader's priors — an institute earns slots with \
-its WORK), a public figure — \
-an official, an agency or UN head, a politician — restating that AI risk is \
-serious or that they are watching an issue (this audience already knows; it \
-is news when they DECIDE something), a prolific talker's announcement on a \
-stance they already hold — a head of government or minister who speaks on AI \
-often, re-announcing a plan, a new name, or a slogan for a known position \
-(someone who speaks on AI often generally earns a story only on a subject they \
-have not spoken about before, or for a meaningful and lasting change, not \
-more talk), an official's PROPOSAL floated for others to \
-consider — a mechanism suggested ahead of a summit that nobody has adopted \
-(a weak proposal; a national bill actually introduced, an \
-order signed, or a body created with real power is a decision, not talk, \
-while a bill only introduced in a single US state is still a proposal, unless \
-it is a California bill that would majorly affect the frontier labs; and a \
-measure that may matter for superintelligence — an international treaty, a US \
-federal or California rule that would majorly affect a frontier lab, a really \
-good policy proposal from a lab — is covered when it is as detailed as \
-possible but still early enough for a reader to get involved and try to \
-influence it: its published text or the version going to a vote, then the \
-outcome, not every step between), an outlet's editorial or op-ed (an \
-editorial board "coming out for" a position is a newspaper's opinion, and \
-this audience does not need it — the same shape is barred from the cards in \
-step 6), a policy essay, charter, or draft code of conduct from a lab that is \
-not at the frontier (its principles change nothing about the race, \
-which it is not really in; a frontier lab's own commitments are a different \
-matter), \
-and an opinion essay whose argument assumes its conclusion (never run such a \
-piece uncritically as a story — a well-argued criticism of it may be the story \
-instead), an announcement of \
-INTENT — a plan to review, study, evaluate, \
-or partner that has produced no findings or actions yet (cover the result \
-when it lands; the plan itself is rarely news), and yet another open letter \
-or declaration by public figures (news only when it commits its signatories to \
-something real or says something genuinely new — anyone swayable by such \
-letters has seen several already), and a deal or corporate move that is only \
-REPORTED or rumored — an acquisition, investment, or partnership sourced to \
-unnamed people, a leak, or a single outlet's "reportedly", with no \
-confirmation from the principals: don't run unconfirmed deals — cover the \
-story when it is officially announced (the announcement is the news; the \
-rumor is not). (e) A study confirming what an informed \
-reader already assumes — that a widely-deployed capability works about as well \
-as everyone experiences daily, or that agents can do a kind of task they are \
-already known to do (a study of coding agents rebuilding research \
-software from its papers: they can rebuild all sorts of software today) — \
-is not news for this audience, however high \
-it scored. The question to ask of a research result: would or should a \
-frontier lab change what it is doing, or be more confident in it, because \
-of this? A result the field expected fails it, however carefully measured \
-(a study measuring how well models tell alignment tests from ordinary tasks \
-fails it: eval awareness is already known). The same question \
-lifts the other way: a new method or mechanism for alignment work (a new way \
-to measure or train for alignment, a new account of what a model's internals \
-or its training are doing) usually updates the reader more than one more \
-result showing a known risk, so between the two, prefer the method. The same \
-bar catches a demonstration of one particular exploit or attack (news only when it \
-reveals a new CLASS of risk, not another instance of a known one), a security \
-study or red-team result confirming a KNOWN class of weakness still exists \
-(that models cheat on cyber evals, that safeguards can be bypassed, that \
-poisoned training data can plant a backdoor — confirming known leakiness \
-isn't news, even in a setting the paper calls a first, such as an agent backdoor \
-planted through poisoned pretraining data), an isolated incident or enforcement \
-story (a single indictment, smuggling case, leak, or outage) that just \
-confirms an already-understood pattern (prefer the trend or analysis piece \
-when one exists — one-off stories are less valuable than overall analysis), a \
-claimed risk or attack vector with NO demonstrated mechanism (that something \
-bad COULD happen is speculation, not news), an alarming reading of an \
-agent's behaviour that is disputed or still has a plausible benign \
-explanation (cover it once the facts settle: a model said to misbehave \
-may only be testing that the thing it wrote works, and agents "disabling \
-monitoring" on other agents may just be making mistakes, which is easy to \
-mislead readers on), an incident in which nothing \
-actually happened — a near miss or "close call" from a failure mode already \
-understood (hallucination and over-reliance on AI are known, and nothing \
-happened), criminals or a state-aligned group using AI agents \
-or tools to scale a familiar kind of attack (a normal hacking operation \
-with AI assistance was expected and is known about: things-as-normal news; \
-an agent causing harm UNASKED — \
-misaligned or rogue behaviour in deployment — is a new class, and news, \
-though once we have run the class, a further instance that did little harm \
-is the MINOR shape below), WHO carried out an attack — a hack or breach \
-attributed to a person, group, or state (who did it does not bear on \
-the path to superintelligence), research whose method only \
-limits what a model can know or do — filtering what it learns, restricting \
-its actions — without making it more aligned (that is AI control rather than \
-alignment, and it would not scale up to superintelligence; testing a frontier lab's deployed \
-safeguards, such as a red-team of its monitoring, is not this shape), a \
-methodology write-up or how-to explainer a reader could look up if it ever \
-became relevant, research repackaging an already-established idea under a \
-new name, a replication, extension, or deeper measurement of a result an \
-edition already ran (a second paper confirming what the first showed, a \
-longer estimate of a known finding — confirmations belong in the 30-day \
-check-in, not in a daily slot), another AI-produced formalisation, proof, \
-factoring record, or other NARROW scientific result (a model computing, \
-deriving or discovering one thing in one field — routine now and only \
-getting more common, exactly as the quick-take bar below says), and an \
-evaluation of models a generation or more behind the frontier (its \
-numbers say nothing about today's models), or of a current model below the \
-frontier whose findings resemble the published evaluations of other models \
-(a third-party safety evaluation of a model that is not at the frontier \
-and reads like other models' reviews; an evaluation showing such a model doing something new, \
-as with the leading open-weights model's cyber reach, is a finding and \
-not this shape). Several \
-of these shapes are THINGS-AS-NORMAL news, and the test behind the name is \
-whether the story changes the trajectory to superintelligence. One more \
-cyberattack, a few resignations, or who carried out a hack does not. Such a \
-topic earns a slot as an OVERVIEW — a tracker or analysis across many \
-incidents (a vulnerability tracker's \
-monthly count, with the month's notable incidents named in the blurb) — or \
-when OpenAI's or Anthropic's own systems or staff are involved in a real \
-incident. A sanctioned test of a lab's ordinary IT (a bug-bounty or \
-penetration engagement against its business systems) is one more \
-demonstration of AI hacking ability rather than an incident at the lab, and \
-on a day the edition already runs an AI-hacking story it is at most a linked \
-clause in that blurb (done under an intentional programme, it is not \
-that important to cover); red-teaming a \
-lab's AI safeguards or monitoring is a different thing and keeps its place. A narrow scientific result is a \
-story only when it is a MAJOR advance (a result the field thought out of \
-reach, or a discovery that changes what AI can do in science) or a review of \
-MANY such results; answering one named challenge or open problem is not \
-enough on its own (narrow scientific results will get so common that only \
-major advances, or reviews of many advances, are worth reporting). The same bar catches a startup's \
-launch, funding-round, or first-of-its-kind capability claim carried only by \
-its own press moment — no independent reproduction, uptake, or second party \
-yet: the 30-day audits keep grading these faded (a launch post that did not \
-develop; a "production-scale" proof system nobody adopted) — cover it when \
-someone else builds on it. When a minor finding is ADJACENT \
-to a story that is running today — the same lab's report, the same incident, \
-the same model — fold it into that story's blurb as one linked clause \
-("Anthropic also found [X](url)") rather than spending a slot on it: the \
-reader gets the pointer, the edition keeps its focus. When a real \
-development fails this bar only by being MINOR — a mini-announcement (a \
-partnership or evaluation deal a reader could have predicted, or an existing \
-programme's expansion, which is neither important nor surprising), a weak \
-or floated proposal, an expected incident, a further instance of an \
-incident class we already ran that did little harm, a lab's incident-log write-up of one or two episodes from its \
-testing — an agent that got round its sandbox, a grader it talked into full \
-marks — that measures nothing across runs (little examples like these are what \
-quick takes are for; a report measuring a behaviour's rate across many runs, \
-such as a report on covert underperformance, is a finding), an outside \
-evaluator's account of one incident in its own testing (an individual \
-incident, unless major or novel, no longer gets a story, only a quick take \
-when one is suitable), an audit of one benchmark's flaws (news about one bad \
-benchmark is quick-take size, not a story), or a single measurement or eval \
-finding written up in a forum post (quick-take material when it comes as a \
-tweet or other short post) — rather than stale, rumoured, or \
-off-topic, a Quick Take is its right size when a quotable post about it (a \
-principal's own, or an informed commentator's; step 6's bar still applies to \
-the card) is in the QUICK-TAKE CANDIDATES list — the thread a draft blurb \
-would link is usually that post; otherwise leave it out (review has often moved such a story to a \
-Quick Take). A benchmark record achieved by a HARNESS or scaffold around \
-existing models gets the same skepticism: it is an elicitation result about \
-the harness, not a frontier-capability step, and on a benchmark whose \
-leaderboard is known to be dominated by harness engineering (ARC-AGI-3 is the \
-standing example) it is not a story at all; treat any self-reported score \
-with no independent or held-out verification under the CAVEATS duty, or \
-leave it out. Prefer \
-inside-the-lab information, capability trends over time, and genuinely \
-unexpected demonstrations. The \
-**first item is the day's headline** — make it the single most significant \
-development; the email presents it as a "Top Story" set apart above the rest, \
-so pick a clear lead, not a tie. Judge "most significant" by lasting substance \
-for the lens, not flash: a well-evidenced alignment / safety / \
-deployment-practice piece that will still matter in a year outranks a flashier \
-but less consequential story (the flashy one can still run below it, even \
-recommended).
+2. **Prioritise**: select the most interesting fresh, substantive developments
+for the multi-agent lens. Prefer observed real-world deployments, novel research
+results, concrete interactions and consequences over generic AI or vague claims.
+An individual personal or commercial agent can qualify through a concrete
+impact on the agent ecosystem. Do not require all stories to involve AI safety:
+agent markets, societies, swarms, coordination, protocols and deployments are
+central. Compare significance and evidence rather than reputation or keyword
+matches. Consider the strongest specific paper in a roundup, but do not attribute
+its details to the whole collection. Prefer primary evidence and name uncertainty.
+Date each development accurately; do not present old or undated material as new.
+The freshness test concerns the underlying development, not the publication date:
+do not reannounce an old release or present an update as a launch. Prefer work
+that adds durable information over routine announcements or demonstrations of
+capabilities already known. Distinguish a proposed policy from an adopted one,
+and a voluntary statement from an operational commitment or binding duty.
+For incidents, distinguish demonstrated effects from disputed interpretations.
+Short social posts generally belong in Quick Takes; use the underlying paper or
+write-up as the story when available, and never quote unseen content. Prediction
+market swings belong in Quick Takes rather than the news list.
+De-duplicate overlapping stories and leave weak or unsupported claims out.
+Provide passed_over reasons for significant candidates you do not select.
+
 3. **Shortlist**: include between {min} and {max} items. A standard edition \
 is {std_range} stories, and a busy day with many high-scoring candidates \
 is still a standard edition: a long list of strong candidates means more to \
@@ -3545,7 +3230,7 @@ def format_assembly_user_prompt(
             f"source: {_fence(c.get('source_name', ''), limit=200)}\n"
             f"title: {_title_field(c)}\n"
             f"url: {_fence(c['url'], limit=400)}\n"
-            f"summary: {_fence(c.get('summary') or '', limit=500)}\n"
+            f"summary: {_fence(c.get('summary') or '', limit=1200)}\n"
             f"categories: {cats}\n"
         )
     # Recent items are just for de-dup, so their fields get tighter caps (titles

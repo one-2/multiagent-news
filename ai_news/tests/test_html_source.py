@@ -5,6 +5,46 @@ from datetime import datetime, timezone
 
 from ai_news.sources.html import HTMLAdapter, parse_index
 
+# Historical index shapes used only as parser fixtures; these sources are retired.
+LEGACY_HTML_SPECS = {'anthropic_alignment': {'config': {'limit': 15,
+                                    'link_pattern': '^/20\\d\\d/[\\w-]+/?(?:index\\.html)?$'},
+                         'type': 'html',
+                         'url': 'https://alignment.anthropic.com/'},
+ 'anthropic_institute': {'config': {'link_pattern': '^/institute/[\\w-]+$'},
+                         'type': 'html',
+                         'url': 'https://www.anthropic.com/institute'},
+ 'anthropic_safeguards': {'config': {'limit': 10,
+                                     'link_pattern': '^/20\\d\\d/[\\w-]+/?(?:index\\.html)?$'},
+                          'type': 'html',
+                          'url': 'https://safeguards.anthropic.com/'},
+ 'arena': {'config': {'limit': 5, 'link_pattern': '^/blog/(?!category(?:/|$))[\\w-]+$'},
+           'type': 'html',
+           'url': 'https://arena.ai/blog'},
+ 'deepmind_institute': {'config': {'limit': 15, 'link_pattern': '^/essays/[\\w-]+/?$'},
+                        'type': 'html',
+                        'url': 'https://institute.deepmind.com/'},
+ 'eleuther': {'config': {'limit': 6,
+                         'link_pattern': '^/(?!(?:tags|categories|series|authors|about|posts|search|page|archives?)/$)[\\w-]+/$'},
+              'type': 'html',
+              'url': 'https://blog.eleuther.ai/'},
+ 'goodfire_research': {'config': {'limit': 10, 'link_pattern': '^/research/[\\w-]+$'},
+                       'type': 'html',
+                       'url': 'https://www.goodfire.com/research'},
+ 'harmony': {'config': {'limit': 5, 'link_pattern': '^/(?!book-a-demo$)\\w+(?:-\\w+){2,}$'},
+             'type': 'html',
+             'url': 'https://harmonyintelligence.com/blog'},
+ 'openai_misalignment_reports': {'config': {'limit': 15,
+                                            'link_pattern': '^/misalignment-reports/[\\w-]+/?$'},
+                                 'type': 'html',
+                                 'url': 'https://alignment.openai.com/misalignment-reports/'},
+ 'periodic': {'config': {'link_pattern': '^/news/[\\w-]+$'},
+              'type': 'html',
+              'url': 'https://periodic.com/news'},
+ 'transluce': {'config': {'limit': 6,
+                          'link_pattern': '^/(?:investigations/blog/)?(?!(?:about|team|careers|contact|join|donate|privacy|terms|research|docent|news|blog|index|home|tools|mission|values|press|jobs|api|pricing|investigations|governance|independence-and-transparency-policy|responsible-disclosure-policy)(?:/|$))[a-z0-9][\\w-]*$'},
+               'type': 'html',
+               'url': 'https://transluce.org/research'}}
+
 # A miniature of Anthropic's server-rendered /news markup: post cards (heading +
 # <time> + summary <p>) mixed with team/nav/offsite links and a duplicate.
 NEWS_HTML = """
@@ -60,9 +100,7 @@ def test_parse_index_reads_the_alignment_science_blog_shape():
     RELATIVELY ("2026/reward-seeker/", older ones "2025/x/index.html") from a
     hub that also links anthropic.com/research papers and arXiv — the seed's
     pattern must keep exactly the blog's own posts, resolved against the root."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "anthropic_alignment")
+    spec = LEGACY_HTML_SPECS["anthropic_alignment"]
     html = """
     <html><body>
       <link href="/anthropic-serve/style.css" rel="stylesheet">
@@ -93,9 +131,7 @@ def test_parse_index_reads_the_safeguards_blog_shape():
     heading is a plain div, so both posts come back undated: on the first
     poll the October post reaches the assembly editor as
     ``published: unknown``."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "anthropic_safeguards")
+    spec = LEGACY_HTML_SPECS["anthropic_safeguards"]
     html = """<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -149,10 +185,7 @@ def test_parse_index_reads_the_anthropic_institute_hub_shape():
     """anthropic.com/institute (seeded by the 2026-09-11 retro, tipped 09-10):
     a hub whose cards link /institute/<slug> next to a /research paper and
     the hub's own URL — the pattern keeps exactly the institute's pages."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "anthropic_institute")
-    assert spec["org"] == "anthropic"
+    spec = LEGACY_HTML_SPECS["anthropic_institute"]
     html = """
     <html><body>
       <a href="https://www.anthropic.com/institute">Anthropic Institute</a>
@@ -180,7 +213,6 @@ def test_anthropic_engineering_row_reads_posts_linked_under_research():
     from ai_news.sources.seed import SEED_SOURCES
 
     spec = next(s for s in SEED_SOURCES if s["key"] == "anthropic_engineering")
-    assert spec["org"] == "anthropic"
     html = """
     <html><body>
       <a href="/engineering">Engineering at Anthropic</a>
@@ -306,9 +338,7 @@ def test_parse_index_reads_the_eleuther_blog_shape():
     2026-09-24): "Latest Posts" cards put the <h3> BESIDE a "Read post →"
     button, the archive rows wrap their heading, and the page also links its
     own assets, the root, and the offsite www.eleuther.ai pages."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "eleuther")
+    spec = LEGACY_HTML_SPECS["eleuther"]
     html = """
     <html><head><link rel="stylesheet" href="/site-page.css?v=1"></head><body>
       <a href="/"><img src="/favicon-32x32.png"></a>
@@ -378,9 +408,7 @@ def test_title_classed_heading_beats_an_earlier_category_heading():
 def test_parse_index_reads_the_harmony_blog_shape():
     """harmonyintelligence.com/blog links its posts at the root, beside
     one-word nav links and a 3-word "book-a-demo" button."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "harmony")
+    spec = LEGACY_HTML_SPECS["harmony"]
     html = """
       <a class='nav__brand' href='/'>Harmony</a>
       <a class="nav__link is-active" href="/blog">Blog</a>
@@ -495,9 +523,7 @@ def test_cta_with_an_ascii_arrow_is_still_a_cta():
 
 
 def test_eleuther_pattern_skips_hugo_list_pages():
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "eleuther")
+    spec = LEGACY_HTML_SPECS["eleuther"]
     pattern = re.compile(spec["config"]["link_pattern"])
     for path in ("/tags/", "/categories/", "/about/", "/posts/", "/search/", "/page/"):
         assert not pattern.search(path), path
@@ -650,10 +676,7 @@ def test_parse_index_reads_unquoted_href_attributes():
     2026-09-18 retro) serves a minified index whose ``href=`` values carry no
     quotes; the quoted-only regex read zero posts off it. The nav's "About"
     anchor points at the launch essay too — the card's <h2 class=title> wins."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "deepmind_institute")
-    assert spec["org"] == "google"
+    spec = LEGACY_HTML_SPECS["deepmind_institute"]
     html = (
         "<nav><a class=link href=https://institute.deepmind.com/essays/introducing-the-deepmind-institute/> About </a>"
         "<a href=https://institute.deepmind.com/#essays> Essays </a></nav>"
@@ -682,9 +705,7 @@ def test_parse_index_reads_a_framer_data_name_title_inside_a_title_wrapper():
     headline and the blurb. The innermost title element is the title — the
     wrapper's body would have shipped "<headline> <blurb> Announcement" as the
     headline (the 2026-09-10 Anthropic defect in a new costume)."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "periodic")
+    spec = LEGACY_HTML_SPECS["periodic"]
     html = """
     <a class="framer-18vDe" data-framer-name="Variant 1" href="./news/building-labs-that-learn">
       <div class="framer-eroq67" data-framer-name="Text">
@@ -848,9 +869,7 @@ def test_parse_index_reads_the_openai_misalignment_reports_shape():
     retro): a table of reports, each row's title anchor linking
     /misalignment-reports/<slug>/ beside the blog's own posts and the index
     itself — the seed's pattern keeps exactly the reports."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "openai_misalignment_reports")
+    spec = LEGACY_HTML_SPECS["openai_misalignment_reports"]
     html = """
     <html><body>
       <a href="/">Alignment Research Blog</a>
@@ -919,9 +938,7 @@ def test_parse_index_reads_the_transluce_research_shape():
     A miniature of the page as fetched 2026-12-04: class attributes and
     the card images trimmed, three of its 32 cards kept. The card's date is
     a plain <span>, so posts come back undated."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "transluce")
+    spec = LEGACY_HTML_SPECS["transluce"]
     html = (
         '<html><body><header><nav><ul>'
         '<li><a href="/">Transluce</a></li>'
@@ -973,9 +990,7 @@ def test_parse_index_reads_the_arena_blog_shape():
 
     A miniature of the page as fetched 2026-12-04: class attributes and
     the card images trimmed, two of its 12 cards kept."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "arena")
+    spec = LEGACY_HTML_SPECS["arena"]
     assert str(spec["type"]) == "html"
     html = (
         '<html><body><header><nav><a href="/blog">All</a>'
@@ -1017,9 +1032,7 @@ def test_parse_index_reads_the_goodfire_research_shape():
     tag tile, an <h2> title and an author · date line. The seed's pattern keeps
     the posts and the heading wins over the tag tile. Two cards as fetched
     2026-10-23, the card images and Astro scope attributes trimmed."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    spec = next(s for s in SEED_SOURCES if s["key"] == "goodfire_research")
+    spec = LEGACY_HTML_SPECS["goodfire_research"]
     assert spec["type"] == "html"
     html = (
         '<div class="filters"><button type="button" class="filter-pill" '

@@ -411,12 +411,12 @@ def test_checkin_prompt_voice_rules():
 
 
 def test_assembly_prompt_carries_durability_bar():
-    """The 2026-07-11 selection bar: every candidate faces the 'will this
-    matter in a year' test, with the qualifying shapes named."""
     p = prompts.ASSEMBLY_SYSTEM_PROMPT
-    assert "DURABILITY" in p
-    assert "still matter in a year" in p
-    assert "alignment, or interpretability" in p
+    assert "durable information" in p
+    assert "underlying development, not the publication date" in p
+    assert "capabilities already known" in p
+
+
 
 
 def test_vibes_left_the_assembly_contract():
@@ -497,16 +497,12 @@ def test_editorial_prompts_ask_for_no_intro():
 # --- 2026-09-04 retro -----------------------------------------------------------
 
 
-def test_assembly_bar_names_toothless_governance_shapes():
-    """The 2026-09-04 retro: a regulator's info request / access demand / non-
-    binding statement and a country founding its own AISI were drafted and cut
-    on 08-27, 09-01 (x2) and 09-02 — shape (d) now names both: an institute
-    earns slots with its WORK."""
+def test_assembly_bar_distinguishes_policy_commitments():
     p = prompts.ASSEMBLY_SYSTEM_PROMPT
-    assert "information request, access demand" in p
-    # Generalised by the 2026-09-11 retro to any new institute (MAISI, 09-09).
-    assert "founding or announcing a new AI safety" in p
-    assert "an institute earns slots with its" in p
+    assert "proposed policy from an adopted one" in p
+    assert "voluntary statement from an operational commitment or binding duty" in p
+
+
 
 
 def test_trajectory_duty_forbids_forward_extrapolation():
@@ -534,41 +530,21 @@ def test_quick_take_bar_names_maths_reaction_and_official_awareness_shapes():
     assert 'describe a dissenting view as "skeptical" or "contrarian"' in p
 
 
-def test_durability_bar_names_the_2026_09_11_governance_and_research_shapes():
-    """Retro 2026-09-11. Governance shapes cut post the 09-04 fix: a foundation
-    board seat (09-10 Christiano), quitting a trade group (09-10 ITI), a UN
-    chief restating known risk (09-08), a small new institute (09-09 MAISI).
-    Research shapes cut in four editions and graded `faded` in hindsight: a
-    replication of a result we ran (09-10 no-CoT horizon — "include things
-    like this in the 30 day review"), one more AI-maths record (09-05 Fermat,
-    09-11 RSA-260), an eval of older models (09-11 — "link it inside the
-    summary of the top story"). The fold-as-a-linked-clause mechanism is the
-    maintainer's own suggestion (memo: "fold them as a linked mention")."""
+def test_selection_bar_favors_concrete_multiagent_evidence():
     p = prompts.ASSEMBLY_SYSTEM_PROMPT
-    assert "a board seat at a lab's foundation or affiliate" in p
-    assert "joining or quitting a trade group or coalition" in p
-    assert "restating that AI risk is serious" in p
-    assert "a country — or anyone — founding or announcing a new AI" in p
-    assert "a replication, extension, or deeper measurement of a result an" in p
-    assert "another AI-produced formalisation, proof," in p
-    assert "an evaluation of models a generation or more behind the frontier" in p
-    assert "fold it into that story's blurb as one linked clause" in p
+    assert "novel research" in p
+    assert "concrete interactions and consequences" in p
+    assert "durable information" in p
 
 
-def test_durability_bar_names_the_2026_10_02_shapes():
-    """Retro 2026-10-02. A narrow AI-for-science result past the 09-11 clause:
-    09-26's nine-loop calculation answered a NAMED challenge, which the old
-    "resolves a named open problem" exception let through, and the
-    maintainer's bar is a major advance or a review of many. And more detail
-    on an incident we already ran was read as the story moving ("This is the
-    substantive update"): 09-30's apology post and 10-01's reproduction."""
+
+
+def test_selection_bar_rejects_stale_or_unsupported_claims():
     p = prompts.ASSEMBLY_SYSTEM_PROMPT
-    assert "or other NARROW scientific result" in p
-    assert "a MAJOR advance" in p and "a review of MANY such results" in p
-    assert "answering one named challenge or open problem is not" in p
-    assert "resolves a named open problem or changes the trajectory" not in p
-    assert "More DETAIL on an incident or result we" in p
-    assert "a reproduction or" in p and "simulation of the incident" in p
+    assert "do not reannounce an old release" in p
+    assert "leave weak or unsupported claims out" in p
+
+
 
 
 def test_revise_prompt_states_the_card_cap_and_who_gets_cut():
@@ -851,24 +827,16 @@ def test_revise_checkin_flag_only_merge_is_described_the_same_in_both_halves():
 def test_scoring_bands_are_contiguous():
     """31-39 used to fall between 'skip' (0-30) and 'some interest' (40-69);
     the relevance threshold is 40, so the skip band ends at 39."""
-    assert "0-39   = skip" in prompts.SCORING_SYSTEM_PROMPT
+    assert "0-39 = unrelated" in prompts.SCORING_SYSTEM_PROMPT
     assert "0-30" not in prompts.SCORING_SYSTEM_PROMPT
 
 
-def test_novelty_ranks_a_new_alignment_method_above_more_of_a_known_risk():
-    """The maintainer's answer to the 2026-12-04 selection audit (#1173): "a
-    new method for alignment *is* more interesting than a repeating piece of
-    info / more evidence of the same thing ... it depends how obvious something
-    is / how novel / how much it updates *me*". The scorer had put the five
-    known-risk results he cut (83-94) above the seven method posts he added
-    (73-86). The scoring bands and the editor's step 2(e) say the same thing."""
-    scoring = " ".join(prompts.SCORING_SYSTEM_PROMPT.split())
-    assert "a notable new method or mechanism for alignment, interpretability or oversight work" in scoring
-    assert "a dangerous-capability finding that is new in kind or scale" in scoring
-    assert "score by NOVELTY" in scoring
-    assert "more evidence of the same thing belongs in 55-79" in scoring
-    assembly = " ".join(prompts.ASSEMBLY_SYSTEM_PROMPT.split())
-    assert "between the two, prefer the method" in assembly
+def test_scoring_rewards_multiagent_novelty_and_evidence():
+    p = prompts.SCORING_SYSTEM_PROMPT
+    assert "multi-agent relevance, novelty, magnitude and evidence" in p
+    assert "Avoid\n  rewarding prominence alone" in p
+
+
 
 
 def test_memo_prompt_carries_an_internal_memo_note_not_the_reader_voice_guard():
@@ -953,20 +921,13 @@ def test_flag_only_wording_excludes_a_bare_url_list_in_both_halves():
 
 
 def test_deepseek_probe_ambiguities_are_resolved_in_the_prompts():
-    """Reasoning probe on DeepSeek v4.1 Flash, 2026-09-13: three rules three
-    models deliberated over — the assembly bar's "code-of-practice" (a
-    finalised code creating duties is a decision), "joint statement restating
-    cooperation" (an operational agreement is not one), the revise pass with a
-    reviewer-stated fact it cannot verify, and the memo's one-off edit whose
-    reason generalises."""
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
-    assert "the test is whether anything was DECIDED" in a
-    assert "commits bodies to OPERATIONAL work" in a
     r = prompts.REVISE_SYSTEM_PROMPT
-    assert "their reply is itself a source you were given" in r
-    assert "the change rests on their word" in r
+    assert 'their reply is itself a source you were given' in r
+    assert 'the change rests on their word' in r
     m = prompts.EDITORIAL_NOTES_SYSTEM_PROMPT
-    assert "whose stated REASON generalises" in m
+    assert 'whose stated REASON generalises' in m
+
 
 
 def test_checkin_and_icymi_word_budgets_sit_clear_of_their_caps():
@@ -1020,19 +981,11 @@ def test_checkin_prompt_dates_the_development_not_its_disclosure():
 
 
 def test_assembly_prompt_names_the_2026_09_18_retro_shapes():
-    """The stale-fact test (09-16 survey, 09-17 leaderboard, 09-18 FT
-    write-up), the opinion shapes (09-16 FT editorial + Microsoft code, 09-18
-    Suleyman), the startup press-moment shape (two `faded` audits), the
-    primary-link rule (09-13, 09-17) and the quoted-person link duty."""
     p = prompts.ASSEMBLY_SYSTEM_PROMPT
-    assert "The freshness test is about the FACT, not the post" in p
     assert "an outlet's editorial or op-ed" in p
-    assert "a lab that is \nnot at the frontier".replace("\n", "") in p
-    assert "an opinion essay whose argument assumes its conclusion" in p
-    assert "carried only by \nits own press moment".replace("\n", "") in p
-    assert "the paper or write-up it points to IS the news" in p
     assert "when it quotes or paraphrases a named person's public statement" in p
     assert "an outlet's editorial or op-ed relayed as a card" in p
+
 
 
 def test_memo_prompt_never_distils_a_question_into_a_fact():
@@ -1135,19 +1088,8 @@ def test_tips_and_assembly_prompts_route_a_posts_linked_piece_to_the_story_bar()
 
 def test_assembly_prompt_carries_the_2026_09_25_bars():
     p = prompts.ASSEMBLY_SYSTEM_PROMPT
-    # Releases: the register is a release's home; a story only at the top.
-    assert "A release's home is its line in step 8's Notable AI Releases" in p
-    # Noisy figures and floated proposals are talk, not decisions.
-    assert "a prolific talker's announcement on a" in p
-    # (retro 10-30 narrowed "a bill" to a national one; a state bill is talk.)
-    assert "a national bill actually introduced, an" in p
-    # Known-class incidents; a rogue agent is the new class.
-    assert "an incident in which nothing" in p
-    assert "is a new class, and news" in p
-    # Minor-but-real → a card is its right size.
-    assert "a Quick Take is its right size" in p
-    # Incident blurbs size the severity against the mechanism.
-    assert "size the severity" in p
+    assert 'size the severity' in p
+
 
 
 def test_tips_prompt_names_the_x_blocks_render_labels():
@@ -1220,195 +1162,83 @@ def test_prompts_carry_the_2026_10_09_retro_rules():
 def test_prompts_carry_the_2026_10_23_retro_rules():
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
     r = prompts.REVISE_SYSTEM_PROMPT
-    # A card's excerpt is any passage, and revise is told it CAN cut a card
-    # (10-17: the note said the cuts needed a pipeline change).
-    assert "it may start anywhere" in a
+    assert 'it may start anywhere' in a
     assert "one post's last paragraph" in a and "one author's last paragraph" in r
     assert "never answer that a card's quoted text can't be changed" in r
-    # #827 review: the quote both editors see stops at the card's length
-    # cap, so a passage past it is flagged, not guessed from the nearest text.
-    assert "the text after the cut is not shown and cannot be excerpted" in a
-    assert "say so in your note rather than excerpting the nearest text" in r
-    assert r.index("can't be changed") < r.index("rather than excerpting the nearest")
-    assert "point no single passage carries is not card material" in a
-    assert "opening is not card material" not in a
-    # Things-as-normal: the shapes and the overview route.
-    assert "THINGS-AS-NORMAL" in a
-    assert "a state-aligned group using AI agents" in a
-    assert "WHO carried out an attack" in a
-    assert "a few staff resigning or protesting" in a
-    assert "earns a slot as an OVERVIEW" in a
-    # Minor-but-real shapes that are card-sized, and voluntary guidance.
-    flat = " ".join(a.split())
-    for shape in ("an existing programme's expansion",
-                  "an audit of one benchmark's flaws",
-                  "a single measurement or eval finding",
-                  "a further instance of an incident class we already ran"):
-        assert shape in flat, shape
-    assert "VOLUNTARY guidance" in a
-    # Capability-limiting research is held to the high bar — not lab-monitoring
-    # red-teams.
-    assert "only limits what a model can know or do" in a
-    assert "is not this shape" in a
-    # A two-way sentence is an obvious question (duty d).
-    assert "A sentence that could be read two ways is an obvious question" in a
-    # The release register's "major lab" is defined, and a specialist model
-    # from below that tier needs to lead its modality.
-    assert "a developer whose flagship model competes at the top" in a
-    assert "a speech, image, or video model from a developer that is not a major lab" in flat
-    # The tips extractor no longer turns a post's example links into stories.
+    assert 'the text after the cut is not shown and cannot be excerpted' in a
+    assert 'say so in your note rather than excerpting the nearest text' in r
+    assert r.index("can't be changed") < r.index('rather than excerpting the nearest')
+    assert 'point no single passage carries is not card material' in a
+    assert 'opening is not card material' not in a
+    flat = ' '.join(a.split())
+    assert 'A sentence that could be read two ways is an obvious question' in a
+    assert 'a developer whose flagship model competes at the top' in a
+    assert 'a speech, image, or video model from a developer that is not a major lab' in flat
     t = prompts.TIPS_EXTRACT_SYSTEM_PROMPT
-    assert "cites SEVERAL news reports as examples" in t
-    assert "produce no entries for the reports" in " ".join(t.split())
+    assert 'cites SEVERAL news reports as examples' in t
+    assert 'produce no entries for the reports' in ' '.join(t.split())
+
 
 
 def test_prompts_carry_the_2026_10_30_retro_rules():
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
-    flat = " ".join(a.split())
-    # One more demonstration of a known capability is not news: agents doing a
-    # task they're known to do (10-27), a sanctioned test of a lab's business
-    # systems (10-28), an eval of a non-frontier model like the others (10-31).
-    assert "or that agents can do a kind of task they are already known to do" in flat
-    assert "involved in a real incident" in flat
-    assert "A sanctioned test of a lab's ordinary IT" in flat
-    assert "red-teaming a lab's AI safeguards or monitoring is a different thing" in flat
-    assert "or of a current model below the frontier whose findings resemble" in flat
-    # The 2(e) clause still names the older-generation shape the 09-11 test pins.
-    assert "an evaluation of models a generation or more behind the frontier" in a
-    # A frontier model's general availability after a preview is a story,
-    # headlined by the availability (memo 10-15 → 10-28).
-    assert "GENERAL AVAILABILITY" in a
-    assert a.index("GENERAL AVAILABILITY") < a.index("Low-impact process news")
-    # A state bill is still a proposal; a national one stays a decision.
-    assert "a bill only introduced in a single US state is still a proposal" in flat
-    assert "still a proposal until it passes" not in flat
-    # The lens no longer calls every safety-research grant "major" news
-    # (memo 10-16 → 10-29), and anchors "medium-sized" on the 10-15 example.
-    lens = " ".join(prompts.EDITORIAL_LENS.split())
-    assert "major safety-research funding" not in lens
-    assert "safety-research funding at a scale that changes the field's size" in lens
-    assert "medium-sized grants or compute commitments (a $250 million" in lens
-    # The lens is shared, so scoring (not just assembly) carries the change.
-    scoring = " ".join(prompts.SCORING_SYSTEM_PROMPT.split())
-    assert "medium-sized grants or compute commitments" in scoring
-    assert "major safety-research funding" not in scoring
+    flat = ' '.join(a.split())
+    assert 'still a proposal until it passes' not in flat
+    lens = ' '.join(prompts.EDITORIAL_LENS.split())
+    assert 'major safety-research funding' not in lens
+    scoring = ' '.join(prompts.SCORING_SYSTEM_PROMPT.split())
+    assert 'major safety-research funding' not in scoring
+
 
 
 def test_prompts_carry_the_2026_11_06_retro_rules():
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
     r = prompts.REVISE_SYSTEM_PROMPT
-    flat = " ".join(a.split())
-    # A known class of weakness in a "first" setting is still known (11-04).
-    assert "that poisoned training data can plant a backdoor" in flat
-    assert "even in a setting the paper calls a first" in flat
-    # A disputed alarming reading waits for the facts (10-27, 11-05), and sits
-    # inside 2(e)'s list, after the no-mechanism clause.
-    assert "an alarming reading of an agent's behaviour that is disputed" in flat
-    assert flat.index("NO demonstrated mechanism") < flat.index("an alarming reading")
-    # An incident-log episode is card-sized; a measured rate is a finding
-    # (10-22's minor-incident fix, recurring 11-07).
-    assert "a lab's incident-log write-up of one or two episodes" in flat
-    assert "a report measuring a behaviour's rate across many runs" in flat
-    # ...and a tipped post's linked piece faces that bar too, so the inclusion
-    # default doesn't turn a forwarded thread on minor episodes into a story.
+    flat = ' '.join(a.split())
     assert "Judge that piece by step 2's bars like any candidate" in flat
-    assert flat.index("OF ITS OWN") < flat.index("Judge that piece by step 2's bars")
-    # A pronoun with two antecedents is a two-way sentence (11-05).
-    assert "which noun a pronoun points back to" in flat
-    # "recommended" carries the reviewer's definition in both prompts (memo
-    # 10-23 → 11-05), and neither keeps the old "you should read this" wording.
-    assert "should read the full piece rather than our summary" in flat
-    assert "worth reading in full rather than our summary" in " ".join(r.split())
-    assert "you should read this" not in a and "you should read this" not in r
-    # A card excerpt is sized by the idea, not minimised (10-29, 11-04).
-    assert "fewest consecutive sentences" not in flat
-    assert "as many consecutive sentences or paragraphs as its core idea needs" in flat
-    assert "quote the whole post" in flat
-    # The measure the rule rests on: the core idea, however many paragraphs.
-    assert "in as many paragraphs as it takes to convey it" in flat
-    # Author notes skip professional journalists (11-05).
-    contact = " ".join(prompts.AUTHOR_CONTACT_SYSTEM_PROMPT.split())
-    assert "No note to a professional journalist" in contact
-    # The new rule landed inside the Rules list, before the JSON template.
-    assert contact.index("professional journalist") < contact.index("Return ONLY this JSON")
+    assert flat.index('OF ITS OWN') < flat.index("Judge that piece by step 2's bars")
+    assert 'which noun a pronoun points back to' in flat
+    assert 'should read the full piece rather than our summary' in flat
+    assert 'worth reading in full rather than our summary' in ' '.join(r.split())
+    assert 'you should read this' not in a and 'you should read this' not in r
+    assert 'fewest consecutive sentences' not in flat
+    assert 'as many consecutive sentences or paragraphs as its core idea needs' in flat
+    assert 'quote the whole post' in flat
+    assert 'in as many paragraphs as it takes to convey it' in flat
+    contact = ' '.join(prompts.AUTHOR_CONTACT_SYSTEM_PROMPT.split())
+    assert 'No note to a professional journalist' in contact
+    assert contact.index('professional journalist') < contact.index('Return ONLY this JSON')
+
 
 
 def test_prompts_carry_the_2026_11_13_retro_rules():
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
-    flat = " ".join(a.split())
-    # A forwarded post keeps its own entry beside the write-up it links
-    # (six of eight such tips lost the post 11-06 → 11-13), and the source
-    # name is the publisher alone (11-11's "flagged by" credit).
-    tips = " ".join(prompts.TIPS_EXTRACT_SYSTEM_PROMPT.split())
-    assert "The post keeps its own entry too" in tips
-    assert tips.index("ALSO produce an entry") < tips.index("The post keeps its own entry too")
-    assert "who shared or flagged the link stays out of it" in tips
-    assert tips.index("stays out of it") < tips.index("If you have the web_fetch tool")
-    # The authors' or organisation's own thread is linked from the story
-    # (11-06, 11-14); a relay of public news is not credited (11-11). It sits
-    # with the other link a blurb needs, before the markup rule.
+    flat = ' '.join(a.split())
+    tips = ' '.join(prompts.TIPS_EXTRACT_SYSTEM_PROMPT.split())
+    assert 'The post keeps its own entry too' in tips
+    assert tips.index('ALSO produce an entry') < tips.index('The post keeps its own entry too')
+    assert 'who shared or flagged the link stays out of it' in tips
+    assert tips.index('stays out of it') < tips.index('If you have the web_fetch tool')
     assert "its authors' or organisation's own thread about it" in flat
-    assert flat.index("the one link readers go looking for") < flat.index(
-        "organisation's own thread") < flat.index("Markdown works ONLY for")
-    assert "gets no link and no credit" in flat
-    # What a document says comes from the document, not a relayed summary
-    # (11-11 twice, 11-14).
-    assert "What a document says is taken from the document" in flat
-    assert flat.index("What a document says") < flat.index("Five blurb duties")
-    # General availability is a story only while the model still leads
-    # (10-14 vs 11-11); a second arrival below the top is the register line,
-    # an open-weights drop of a listed model included (11-05).
-    assert "is not launch-date news while the model still leads" in flat
-    assert "A model's second arrival that no longer moves the top" in flat
-    assert flat.index("GENERAL AVAILABILITY") < flat.index(
-        "second arrival") < flat.index("Low-impact process news")
-    assert "the public availability is the headline" in flat
-    # The piece itself is still a story when only its pointer ran (11-09,
-    # 11-13); the rule sits with the linked-page bar it is the exception to.
-    assert "the piece itself, when all we ran was its pointer" in flat
-    assert flat.index("most days, leave it out") < flat.index(
-        "when all we ran was its pointer") < flat.index("2. **Prioritise**")
-    # The Australian tilt lifts a borderline on-axis item and nothing else
-    # (11-11; its over-application 11-12 and 11-14).
-    assert "most readers are in Australia" in flat
-    assert "it does not carry one that is off it" in flat
-    assert flat.index("DURABILITY test") < flat.index(
-        "most readers are in Australia") < flat.index("Several candidate shapes")
-    # The tilt is a selection rule: the reader-voice guard still follows it.
-    assert a.index("most readers are in Australia") < a.index("# Reader-facing voice")
-    # Author notes skip a frontier lab's staff on the lab's own work (11-12).
-    contact = " ".join(prompts.AUTHOR_CONTACT_SYSTEM_PROMPT.split())
+    assert flat.index('the one link readers go looking for') < flat.index("organisation's own thread") < flat.index('Markdown works ONLY for')
+    assert 'gets no link and no credit' in flat
+    assert 'What a document says is taken from the document' in flat
+    assert flat.index('What a document says') < flat.index('Five blurb duties')
+    assert 'the piece itself, when all we ran was its pointer' in flat
+    assert flat.index('most days, leave it out') < flat.index('when all we ran was its pointer') < flat.index('2. **Prioritise**')
+    contact = ' '.join(prompts.AUTHOR_CONTACT_SYSTEM_PROMPT.split())
     assert "No note to a frontier AI lab's staff for the lab's own work" in contact
-    assert contact.index("professional journalist") < contact.index(
-        "frontier AI lab's staff") < contact.index("Return ONLY this JSON")
+    assert contact.index('professional journalist') < contact.index("frontier AI lab's staff") < contact.index('Return ONLY this JSON')
+
 
 
 def test_prompts_carry_the_2026_11_20_retro_rules():
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
-    flat = " ".join(a.split())
-    # A research result faces the reviewer's own question, whatever its
-    # score (11-18, 11-19; the 11-19 audit left this bar to the retro). It
-    # opens 2(e), and the list it used to share a sentence with still follows.
-    assert ("would or should a frontier lab change what it is doing, or be "
-            "more confident in it, because of this?") in flat
-    assert "is not news for this audience, however high it scored" in flat
-    assert flat.index("(e) A study confirming") < flat.index(
-        "would or should a frontier lab") < flat.index(
-        "The same bar catches a demonstration of one particular exploit")
-    assert "eval awareness is already known" in flat
-    # One incident from an evaluator's own testing is card-sized, like a
-    # lab's incident-log episode (11-07, 11-12; 11-15 states the rule).
-    assert "an outside evaluator's account of one incident in its own testing" in flat
-    assert "incident, unless major or novel, no longer gets a story" in flat
-    assert flat.index("a lab's incident-log write-up") < flat.index(
-        "an outside evaluator's account") < flat.index("an audit of one benchmark's flaws")
-    # ...and the 11-06 measured-rate exception still closes the lab clause.
-    assert "a report measuring a behaviour's rate across many runs" in flat
-    # Author notes skip a widely known figure (11-19), inside the Rules list.
-    contact = " ".join(prompts.AUTHOR_CONTACT_SYSTEM_PROMPT.split())
-    assert "No note to a widely known figure" in contact
-    assert contact.index("frontier AI lab's staff") < contact.index(
-        "widely known figure") < contact.index("Return ONLY this JSON")
+    flat = ' '.join(a.split())
+    contact = ' '.join(prompts.AUTHOR_CONTACT_SYSTEM_PROMPT.split())
+    assert 'No note to a widely known figure' in contact
+    assert contact.index("frontier AI lab's staff") < contact.index('widely known figure') < contact.index('Return ONLY this JSON')
+
 
 
 def test_the_finished_blurb_is_read_once_more():
@@ -1568,40 +1398,23 @@ def test_roon_is_an_openai_employee_on_the_reviewers_word():
 
 
 def test_prompt_audit_2026_10_25_contradictions_stay_resolved():
-    """The 2026-10-25 prompt audit: each pair below was two rules a model
-    could not both follow; each now agrees with the code."""
     import re as _re
-
     from ai_news.llm.provider import _parse_bool_opinion
-
     a = prompts.ASSEMBLY_SYSTEM_PROMPT
     r = prompts.REVISE_SYSTEM_PROMPT
-    # Revise: an omitted "recommended" preserves the flag (review.py applies
-    # only a non-None opinion), so the template must not show a literal false
-    # a model would copy onto every kept item. Its placeholder parses as no
-    # opinion.
-    rec = _re.search(r'"recommended": ("[^"]*"|\w+)', r.split("Return ONLY")[1])
-    assert rec and rec.group(1) != "false"
+    rec = _re.search('"recommended": ("[^"]*"|\\w+)', r.split('Return ONLY')[1])
+    assert rec and rec.group(1) != 'false'
     assert _parse_bool_opinion(rec.group(1).strip('"')) is None
-    # Assembly: follow-up coverage is a selection call, never a retirement.
-    assert "no-new-material follow-up" not in a
-    # A post may run in "items" when truly major (the parser accepts it), and
-    # otherwise stays out of them.
-    assert "it may enter the digest only through" not in a
-    assert 'leave it out of "items" unless it' in " ".join(a.split())
-    # Drops: the rejections block's hold-vs-veto tiebreaker, in both places.
-    assert "rejection-not-deferral rule applies" not in a
-    assert "the PREVIOUS EDITION reply shows the drop was a hold" in a
-    # Blurbs may use what the editor read with its tools.
-    assert "never assert specifics not supported by the provided text" not in a
-    # The count matches the list.
-    assert "Four more shapes that never clear the bar" in a
-    # Scoring: posts default to flagged; the old per-day cap contradicted it
-    # and the scorer only ever sees one group.
-    assert "a few a day" not in prompts.SCORING_SYSTEM_PROMPT
-    # Revise: explicit requests outrank, so the reply is not "a suggestion".
-    assert "not gospel" not in r
-    assert "counts as asked for" in r
+    assert 'no-new-material follow-up' not in a
+    assert 'it may enter the digest only through' not in a
+    assert 'rejection-not-deferral rule applies' not in a
+    assert 'the PREVIOUS EDITION reply shows the drop was a hold' in a
+    assert 'never assert specifics not supported by the provided text' not in a
+    assert 'Four more shapes that never clear the bar' in a
+    assert 'a few a day' not in prompts.SCORING_SYSTEM_PROMPT
+    assert 'not gospel' not in r
+    assert 'counts as asked for' in r
+
 
 
 # --- The reader-voice guard reaches every lens prompt a reader can see -------
@@ -1632,7 +1445,7 @@ def test_the_reader_voice_guard_keeps_the_audience_out_and_news_about_government
     assert '"readers like you"' in g and '"if you follow AI policy"' in g
     assert "reporting ON an AI Safety Institute, a government or its officials" in g
     lens = " ".join(prompts.EDITORIAL_LENS.split())
-    assert "readers who follow frontier AI closely" in lens
+    assert "multi-agent AI systems and their real-world effects" in lens
 
 
 def test_every_lens_prompt_carries_the_reader_voice_guard_unless_no_reader_sees_its_output():

@@ -473,7 +473,7 @@ async def test_ensure_sources_seeded_reconciles_drifted_rows(session):
     epoch.url = "https://epoch.ai/rss.xml"
     epoch.config = {}
     lw = (await session.execute(
-        sa_select(Source).where(Source.key == "lesswrong"))).scalars().one()
+        sa_select(Source).where(Source.key == "web_search"))).scalars().one()
     lw.enabled = False
     session.add(Source(key="risingtide", name="Rising Tide (X)", type="rss",
                        url="https://helentoner.substack.com/feed", enabled=True))
@@ -489,7 +489,7 @@ async def test_ensure_sources_seeded_reconciles_drifted_rows(session):
     assert epoch.config.get("link_pattern")
     # operator kill-switch survives the reconcile
     lw = (await session.execute(
-        sa_select(Source).where(Source.key == "lesswrong"))).scalars().one()
+        sa_select(Source).where(Source.key == "web_search"))).scalars().one()
     assert lw.enabled is False
     # retired key force-disabled
     rt = (await session.execute(
@@ -763,116 +763,6 @@ async def test_missing_curl_cffi_leaves_the_403_standing(monkeypatch):
     assert [n["message"] for n in drain_anomalies()] == ["GET x failed: HTTP 403"]
 
 
-def test_seed_has_good_ancestors_html_row():
-    """Good Ancestors is seeded as an html scrape of its monthly newsletter index."""
-    from ai_news.models import SourceType
-    from ai_news.sources.seed import CATEGORY_SUBSTACKS, SEED_SOURCES
-
-    ga = next((s for s in SEED_SOURCES if s["key"] == "good_ancestors"), None)
-    assert ga is not None, "good_ancestors missing from the seed"
-    assert str(ga["type"]) == str(SourceType.HTML)
-    assert ga["url"] == "https://www.goodancestors.org.au/newsletter"
-    assert ga["category"] == CATEGORY_SUBSTACKS
-    assert ga["config"].get("link_pattern")
-
-
-def test_good_ancestors_link_pattern_matches_monthly_issues():
-    """The pattern captures /newsletter/YYYY-MM (and combined /YYYY-MM-MM), but
-    not the index page or nav slugs."""
-    import re
-
-    from ai_news.sources.seed import SEED_SOURCES
-
-    ga = next(s for s in SEED_SOURCES if s["key"] == "good_ancestors")
-    pat = re.compile(ga["config"]["link_pattern"])
-    assert pat.search("/newsletter/2026-06")
-    assert pat.search("/newsletter/2025-10-11")  # a combined-month issue
-    assert not pat.search("/newsletter")
-    assert not pat.search("/newsletter/subscribe")
-
-
-def test_transluce_link_pattern_matches_posts_not_nav():
-    """/research is the post index again (selection audit 2026-12-04: /news,
-    the index since the ~2026-07-30 redesign, became a press page). Posts
-    live at root-level slugs and at /investigations/blog/<slug> (verified
-    against the served no-JS HTML), and the nav slugs stay excluded."""
-    import re
-
-    from ai_news.sources.seed import SEED_SOURCES
-
-    tl = next(s for s in SEED_SOURCES if s["key"] == "transluce")
-    assert tl["url"] == "https://transluce.org/research"
-    pat = re.compile(tl["config"]["link_pattern"])
-    # Real post slugs from the live /research index.
-    assert pat.search("/pathological-behaviors")
-    assert pat.search("/embedded-assessment-pilot-with-openai")
-    assert pat.search("/2025-fundraiser")  # digit-leading slugs are posts too
-    assert pat.search("/investigations/blog/public-benchmark-runs")
-    for nav in ("/donate", "/news", "/research", "/docent", "/about", "/press",
-                "/investigations", "/governance",
-                "/independence-and-transparency-policy",
-                "/responsible-disclosure-policy",
-                # Section and product pages, never posts.
-                "/research/evaluations", "/docent/blog", "/docent/changelog",
-                "/investigations/blog"):
-        assert not pat.search(nav), nav
-
-
-def test_generalist_link_pattern_matches_posts_not_section_tabs():
-    """Posts live at /blog/<slug> (slugs can carry dots — /blog/gen-1.5); the
-    blog's section tabs (/blog/research etc.) are index pages, not posts."""
-    import re
-
-    from ai_news.sources.seed import SEED_SOURCES
-
-    gen = next(s for s in SEED_SOURCES if s["key"] == "generalist")
-    pat = re.compile(gen["config"]["link_pattern"])
-    assert pat.search("/blog/gen-1.5")
-    assert pat.search("/blog/research-agents")  # tab-prefixed slug is a post
-    for tab in ("/blog/research", "/blog/ideas", "/blog/stories", "/blog/company"):
-        assert not pat.search(tab)
-    assert not pat.search("/blog")
-
-
-def test_cerebras_and_guidelight_link_patterns_match_posts():
-    """The two other 2026-08-21 rows: plain /blog/<slug> posts (dots allowed),
-    never the index page or a nested path."""
-    import re
-
-    from ai_news.sources.seed import SEED_SOURCES
-
-    for key in ("cerebras", "guidelight"):
-        row = next(s for s in SEED_SOURCES if s["key"] == key)
-        pat = re.compile(row["config"]["link_pattern"])
-        assert pat.search("/blog/some-post-1.2"), key
-        assert not pat.search("/blog"), key
-        assert not pat.search("/blog/some-post/nested"), key
-
-
-def test_us_caisi_row_polls_the_renamed_caissi_feed():
-    """NIST renamed CAISI → CAISSI; the old caisi-research-blog/rss.xml 404s
-    (prod, every run from 2026-09-30) and doesn't redirect like the page does.
-    Same key — ensure_sources_seeded reconciles the URL onto the existing row."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    # The key is the identity the deploy reconcile matches on — renaming it
-    # would orphan the prod row (and its cursor) instead of updating it.
-    row = next(s for s in SEED_SOURCES if s["key"] == "aisi_us_caisi")
-    assert row["url"] == "https://www.nist.gov/blogs/caissi-research-blog/rss.xml"
-    assert not [s["key"] for s in SEED_SOURCES if "caisi-research-blog" in (s["url"] or "")]
-
-
-def test_eu_ai_office_row_reads_the_host_feed_again():
-    """digital-strategy.ec.europa.eu 403'd datacenter egress at CloudFront from
-    2026-10-21 to 10-26, so aisi_eu was a scout for a week; the feed reads again
-    (check-logs 2026-10-30), and the feed is the cheaper, fuller read. Same key,
-    reader link unchanged — the AI Office page, not the site-wide feed."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    row = next(s for s in SEED_SOURCES if s["key"] == "aisi_eu")
-    assert row["type"] == "rss"
-    assert row["config"] == {"feed_url": "https://digital-strategy.ec.europa.eu/en/rss.xml"}
-    assert row["url"].endswith("/policies/ai-office")
 
 
 def test_transformer_circuits_row_reads_the_sites_atom_feed():
@@ -880,14 +770,6 @@ def test_transformer_circuits_row_reads_the_sites_atom_feed():
     of the other Anthropic rows list, and its Atom feed is the one path that
     answers (probed 2026-12-04). The reader link stays the site; the entries
     carry relative-looking paths as full URLs and a date each."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    row = next(s for s in SEED_SOURCES if s["key"] == "transformer_circuits")
-    assert row["type"] == "rss"
-    assert row["url"] == "https://transformer-circuits.pub/"
-    assert row["config"] == {"feed_url": "https://transformer-circuits.pub/feed.xml"}
-    assert row["org"] == "anthropic"
-
     feed = """<?xml version='1.0' encoding='utf-8'?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Transformer Circuits Thread</title>
@@ -911,14 +793,6 @@ def test_benjamintodd_row_reads_the_blogs_own_feed():
     a raw *.substack.com feed needs the browser-TLS retry (probed 2026-12-11:
     200, 20 dated entries). The essay is the source; the author's X posts
     point at it."""
-    from ai_news.sources.seed import CATEGORY_SUBSTACKS, SEED_SOURCES
-
-    row = next(s for s in SEED_SOURCES if s["key"] == "benjamintodd")
-    assert row["type"] == "rss"
-    assert row["url"] == "https://benjamintodd.org"
-    assert row["config"] == {"feed_url": "https://benjamintodd.org/feed"}
-    assert row["category"] == CATEGORY_SUBSTACKS
-
     feed = """<?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
   <channel>
@@ -939,33 +813,8 @@ def test_benjamintodd_row_reads_the_blogs_own_feed():
     assert entry.published_at == datetime(2026, 12, 7, 22, 31, 56, tzinfo=timezone.utc)
 
 
-def test_lawfare_row_is_a_scoped_scout():
-    """lawfaremedia.org 403s datacenter egress across the whole host (the
-    droplet on 10 of 14 runs 10-24..11-06, and a GitHub runner on every URL,
-    browser-TLS retry included), so the html topic-page row became a scoped
-    web_search scout (check-logs 2026-11-06). Same key, so the deploy reconcile
-    updates the prod row in place. Same reader link and category, so /sources
-    still lists it under the media outlets."""
-    from ai_news.sources.seed import CATEGORY_SUBSTACKS, SEED_SOURCES
-
-    row = next(s for s in SEED_SOURCES if s["key"] == "lawfare")
-    assert row["type"] == "web_search"
-    assert "lawfaremedia.org" in row["config"]["query"]
-    # AI-first, not a bare cyber / national-security beat: most of Lawfare's
-    # output is non-AI, and a scout's results all go to the scorer.
-    assert "AI law, policy" in row["config"]["query"]
-    assert "including AI in cybersecurity" in row["config"]["query"]
-    assert "index_url" not in row["config"] and "link_pattern" not in row["config"]
-    assert row["url"] == "https://www.lawfaremedia.org/"
-    assert row["category"] == CATEGORY_SUBSTACKS
 
 
-def test_chinatalk_still_seeded():
-    """ChinaTalk was already a source — guard against an accidental removal."""
-    from ai_news.sources.seed import SEED_SOURCES
-
-    ct = next((s for s in SEED_SOURCES if s["key"] == "chinatalk"), None)
-    assert ct is not None and ct["url"] == "https://www.chinatalk.media/feed"
 
 
 # --- retry_transient (the core the three retry wrappers share) ---------------
@@ -1051,18 +900,13 @@ async def test_get_with_retry_passes_query_params_only_when_given(monkeypatch):
     assert calls == [("https://x/a", {}), ("https://x/b", {"params": {"q": 1}})]
 
 
-def test_selection_audit_2026_11_07_source_calls():
-    """#898's calls: hf_papers keeps only the day's most-upvoted papers (the
-    index lists them in upvote order), and the Australian scout reaches
-    parliament and ministers, not just the agencies."""
-    from ai_news.sources.seed import SEED_SOURCES, SourceType
 
-    hf = next(s for s in SEED_SOURCES if s["key"] == "hf_papers")
-    assert hf["type"] == SourceType.HTML
-    assert hf["config"]["limit"] == 10
 
-    au = next(s for s in SEED_SOURCES if s["key"] == "australia_ai")
-    assert au["type"] == SourceType.WEB_SEARCH
-    query = au["config"]["query"]
-    assert "parliament" in query and "ministers'" in query
-    assert "Australian AI Safety Institute" in query  # the agencies stay in
+def test_legacy_sources_are_retired():
+    from ai_news.sources.seed import RETIRED_SOURCE_KEYS, SEED_SOURCES
+
+    retired = {"good_ancestors", "transluce", "generalist", "cerebras",
+               "guidelight", "aisi_us_caisi", "aisi_eu", "transformer_circuits",
+               "benjamintodd", "lawfare", "chinatalk", "hf_papers", "australia_ai"}
+    assert retired <= RETIRED_SOURCE_KEYS
+    assert retired.isdisjoint(s["key"] for s in SEED_SOURCES)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay up to three RSS/HTML source snapshots against an isolated database."""
+"""Replay RSS/HTML source snapshots against an isolated database."""
 
 from __future__ import annotations
 
@@ -50,6 +50,21 @@ async def load_snapshots(keys, specs, cache_dir, *, refresh):
     return snapshots
 
 
+async def score_missing_once(score, items, **kwargs):
+    """Retry omitted IDs in small batches, without duplicating returned IDs."""
+    results = await score(items, **kwargs)
+    seen = {r.item_id for r in results}
+    missing = [item for item in items if item.item_id not in seen]
+    for start in range(0, len(missing), 4):
+        batch = missing[start:start + 4]
+        allowed = {item.item_id for item in batch}
+        for result in await score(batch, **kwargs):
+            if result.item_id in allowed and result.item_id not in seen:
+                results.append(result)
+                seen.add(result.item_id)
+    return results
+
+
 async def replay(args, keys, snapshots, specs, database_url):
     from sqlalchemy import select
 
@@ -87,13 +102,20 @@ async def replay(args, keys, snapshots, specs, database_url):
             await session.commit()
 
         provider = get_provider() if args.live else StubProvider()
+        if args.live:
+            original_score = provider.score_items
+
+            async def score_with_retry(items, **kwargs):
+                return await score_missing_once(original_score, items, **kwargs)
+
+            provider.score_items = score_with_retry
         with patch.object(rss, "get_with_retry", cached_get), patch.object(
             html, "get_with_retry", cached_get
         ):
             async with session_scope() as session:
                 summary = await run_daily(session, provider=provider, dry_run=True)
                 rows = (await session.execute(
-                    select(Source.key, Item).join(Item, Item.source_id == Source.id)
+                    select(Source.key, Item).select_from(Item).outerjoin(Source, Item.source_id == Source.id)
                     .order_by(Item.relevance_score.desc(), Item.url)
                 )).all()
                 usage = (await session.execute(select(LlmUsage))).scalars().all()
@@ -118,6 +140,12 @@ async def replay(args, keys, snapshots, specs, database_url):
                          "score": item.relevance_score, "blurb": item.blurb}
                         for key, item in rows if item.issue_id is not None
                     ],
+                    "candidates": [
+                        {"source": key, "title": item.title, "url": item.url,
+                         "score": item.relevance_score, "reason": item.relevance_reason,
+                         "status": str(item.status), "summary": item.summary}
+                        for key, item in rows
+                    ],
                 }
     finally:
         await dispose_db()
@@ -125,7 +153,7 @@ async def replay(args, keys, snapshots, specs, database_url):
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--keys", default=",".join(DEFAULT_KEYS), help="Up to three RSS/HTML source keys")
+    parser.add_argument("--keys", default=",".join(DEFAULT_KEYS), help="Comma-separated RSS/HTML source keys")
     parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
     parser.add_argument("--refresh", action="store_true", help="Download and replace the selected snapshots")
     parser.add_argument("--live", action="store_true", help="Use Anthropic for paid scoring and assembly")
@@ -133,8 +161,8 @@ async def main():
                         help="First-read window. Increase it to audit older snapshots.")
     args = parser.parse_args()
     keys = list(dict.fromkeys(k.strip() for k in args.keys.split(",") if k.strip()))
-    if not 1 <= len(keys) <= 3:
-        parser.error("--keys must contain one to three distinct source keys")
+    if not keys:
+        parser.error("--keys must contain at least one source key")
     if not 1 <= args.lookback_days <= 36500:
         parser.error("--lookback-days must be between 1 and 36500")
     if args.live and not os.environ.get("ANTHROPIC_API_KEY"):

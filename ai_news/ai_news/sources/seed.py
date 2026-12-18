@@ -274,6 +274,20 @@ RETIRED_SOURCE_KEYS: set[str] = {
     # coverage. Existing databases still have their enabled source rows.
     "arcadiaimpact", "artificialanalysis", "china_labs", "farai",
     "gradientinstitute", "lawai", "lawfare", "media_paywalled", "microsoft_ai", "rand",
+    # Default sources from the pre-multi-agent seed, omitted in the retarget.
+    # Explicit keys preserve operator-created sources with other keys.
+    "ai21", "aipolicybulletin", "alignmentforum", "amazon_nova",
+    "anthropic_alignment", "anthropic_institute", "anthropic_news", "anthropic_safeguards",
+    "apollo", "arena", "arxiv", "benjamintodd", "cais", "chinatalk", "cnas",
+    "cohere", "concordia", "cset", "darioamodei", "deepmind_institute",
+    "defenses_in_depth", "digichina", "eighty_k_podcast", "eleuther", "epoch_latest",
+    "fli", "fri", "generalist", "good_ancestors", "goodfire", "goodfire_research",
+    "googleai", "guidelight", "harmony", "hf_papers", "huggingface", "iaps",
+    "interconnects", "lesswrong", "lesswrong_quicktakes", "lyptus", "merics", "miri",
+    "mistral", "oneusefulthing", "openai_alignment", "openai_misalignment_reports",
+    "palisade", "periodic", "reka", "samaltman", "sampura", "semianalysis",
+    "sentinel", "sequent", "simply_thought", "stanfordhai", "techpolicypress",
+    "the_substrate", "timaeus", "transformer_circuits", "transluce",
 }
 
 
