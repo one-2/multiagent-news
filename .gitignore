@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 .venv
 .env
+
+ai_news/tests/fixtures/cached_sources/dev_run.sqlite*
