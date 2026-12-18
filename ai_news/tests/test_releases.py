@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
 from sqlalchemy import select
 
 from ai_news import config, digest
@@ -55,6 +56,13 @@ from ai_news.pipeline.assemble import (
     snapshot_keys,
 )
 from server import archive_routes
+
+@pytest.fixture
+def enabled_release_limits(monkeypatch):
+    """Exercise optional release parsing with the feature explicitly enabled."""
+    monkeypatch.setattr(config, "RELEASES_MAX", 5)
+    monkeypatch.setattr(config, "RELEASES_REVISE_MAX", 8)
+
 
 BLOG = "https://lab.example/blog/model-3-1"
 THREAD = "https://x.com/lab/status/123456"
@@ -149,6 +157,7 @@ def test_parse_releases_validates_dedupes_and_caps(monkeypatch):
     assert _parse_releases(raw, cands) == []
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_parse_releases_clamps_the_note_and_sweeps_link_markup():
     raw = [{"item_id": None, "name": "Long", "url": "https://l.example/p",
             "note": "word " * 120}]
@@ -162,6 +171,7 @@ def test_parse_releases_clamps_the_note_and_sweeps_link_markup():
     assert pick.note == "Cheapest at its tier — see the pricing page."
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_parse_releases_dedupes_a_blog_post_and_its_thread_as_one_release():
     raw = [
         {"item_id": None, "name": "M", "url": "https://l.example/m", "note": "n",
@@ -172,6 +182,7 @@ def test_parse_releases_dedupes_a_blog_post_and_its_thread_as_one_release():
     assert "duplicates another entry" in _messages()
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_parse_revise_releases_is_tristate_and_accepts_relists():
     data = ReviseInput(
         subject="s", current_items=[{"item_id": "a"}], candidates=[], recent=[],
@@ -307,6 +318,7 @@ def _sol(**kw) -> dict:
                     "note": "Half the price of its predecessor.", **kw})
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_one_announcement_releasing_two_models_is_two_lines():
     """OpenAI announced GPT-6 Sol AND Luna in one post. Keyed on the url
     alone, Luna's line was a "duplicate" of Sol's — dropped at assembly, and
@@ -326,6 +338,7 @@ def test_one_announcement_releasing_two_models_is_two_lines():
     assert all(e["url"] == DUO for e in issue.releases)
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_revise_adds_a_second_release_from_a_post_already_on_the_list():
     """The 2026-09-23 reply: "add Luna as a standalone launch". The editor
     re-listed Sol (url + name, figures omitted) and added Luna from the same
@@ -369,6 +382,7 @@ def test_the_once_ever_rule_refuses_the_same_release_not_its_sibling():
     assert "drop it by reply if it is the same one" in msgs
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_revise_rename_keeps_the_figures_and_a_rewrite_reports_the_loss():
     """A rename with no note is the same line, end to end — every figure kept.
     A new name WITH a note is a new line (it has the shape of "drop Sol, add
@@ -396,6 +410,7 @@ def test_revise_rename_keeps_the_figures_and_a_rewrite_reports_the_loss():
     assert "were not carried over" in msgs
 
 
+@pytest.mark.usefixtures("enabled_release_limits")
 def test_match_release_line_renames_the_only_line_and_refuses_to_guess():
     sol, luna = _sol(), _sol(name="GPT-6 Luna")
     # Same post, same name (any spelling) → that line; another name with a
