@@ -1,0 +1,54 @@
+name: CI
+
+# Runs the test suite on every pull request to dev and main.
+# It reads no secrets and publishes nothing.
+#
+# main holds the workflows. The publish job runs the application code from dev.
+# So a pull request to main that does not change ai_news/ or packages/ is tested
+# against dev. A pull request that changes them is tested as proposed.
+# Keep this file the same on dev and main.
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Select the code to test
+        if: github.base_ref == 'main'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- ai_news packages; then
+            git fetch --depth=1 origin dev
+            git checkout --detach FETCH_HEAD
+            echo "Testing dev at $(git rev-parse --short HEAD), the code the publish job runs." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "This pull request changes application code. Testing it as proposed." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            ai_news/requirements.txt
+            packages/shared/pyproject.toml
+      - name: Install dependencies
+        run: |
+          python -m pip install -r ai_news/requirements.txt
+          python -m pip install -e packages/shared
+      - name: Run tests
+        working-directory: ai_news
+        run: python -m pytest tests -q -rs

@@ -99,6 +99,7 @@ class SourceType(enum.StrEnum):
     X = "x"  # specific X/Twitter accounts' recent posts (official API, app-only read)
     HACKERNEWS = "hackernews"  # Hacker News front-page stories with traction (read-only Algolia API)
     LESSWRONG_SHORTFORM = "lesswrong_shortform"  # LessWrong Quick Takes (ForumMagnum GraphQL, no key)
+    HF_PAPERS = "hf_papers"  # Hugging Face Daily Papers (public JSON, linked to arXiv)
     # Post-MVP adapters register their own types (slack, ...).
 
 
