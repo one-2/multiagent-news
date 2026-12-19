@@ -28,10 +28,8 @@ def test_assembly_prompt_count_tokens_substitute():
     # from the target), not "about {target}" (2026-11-19).
     assert "{min}" in raw and "{max}" in raw
     filled = raw.replace("{min}", "3").replace("{target}", "5").replace("{max}", "10")
-    assert "between 3 and 10 items" in filled
-    assert "{std_range}" in raw and "{std_max}" in raw
-    assert "A standard edition is 2–4 stories" in prompts.assembly_system_prompt(3)
-    assert "a standard edition is 2–4 stories" in prompts.format_assembly_user_prompt(
+    assert "Include zero to 10 stories" in filled
+    assert "zero is acceptable" in prompts.format_assembly_user_prompt(
         [], recent=[], target=3)
     assert "{min}" not in filled and "{target}" not in filled and "{max}" not in filled
     assert "{std_" not in prompts.assembly_system_prompt(3)
@@ -49,7 +47,7 @@ def test_standard_range_is_target_give_or_take_one_inside_the_envelope(monkeypat
     monkeypatch.setattr(prompts.config, "ISSUE_MIN_ITEMS", 3)
     assert prompts.standard_range(3) == (3, 3)
     assert prompts.standard_range_text(3) == "3"
-    assert "A standard edition is 3 stories" in prompts.assembly_system_prompt(3)
+    assert "Include zero to 3 stories" in prompts.assembly_system_prompt(3)
 
 
 def test_scoring_prompt_declares_full_category_shape():

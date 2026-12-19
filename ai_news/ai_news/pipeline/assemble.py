@@ -1564,6 +1564,18 @@ async def reclaim_stale_issues(
     await session.flush()
 
 
+def _confirmed_recent(it, window_start):
+    """Keep undated HTML-index leads for review, not an automatic edition."""
+    if it.maintainer_pick or not it.source or str(it.source.type) != "html":
+        return True
+    if it.published_at is None:
+        return False
+    published = it.published_at
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
+    return published >= window_start
+
+
 async def assemble_issue(
     session: AsyncSession,
     provider: LLMProvider | None = None,
@@ -1626,11 +1638,13 @@ async def assemble_issue(
     # repaired verbatim text in hand and can web_fetch the page — makes the
     # final story-vs-card call. Below the threshold a flagged item stays
     # section-only (it survived scoring *because* of the flag, not as news).
+    # A fresh index fetch does not establish that an undated HTML article is new.
     candidate_items = [
         it for it in eligible
         if (it.relevance_score or 0) >= config.RELEVANCE_THRESHOLD
+        and _confirmed_recent(it, window_start)
     ]
-    quick_items = [it for it in eligible if it.quick_take]
+    quick_items = [it for it in eligible if it.quick_take and _confirmed_recent(it, window_start)]
 
     issue = Issue(run_date=run_date, status=IssueStatus.DRAFT)
     session.add(issue)

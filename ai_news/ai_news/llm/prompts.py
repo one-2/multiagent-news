@@ -780,20 +780,14 @@ market swings belong in Quick Takes rather than the news list.
 De-duplicate overlapping stories and leave weak or unsupported claims out.
 Provide passed_over reasons for significant candidates you do not select.
 
-3. **Shortlist**: include between {min} and {max} items. A standard edition \
-is {std_range} stories, and a busy day with many high-scoring candidates \
-is still a standard edition: a long list of strong candidates means more to \
-choose from, not that more should run, and a high score alone is never the \
-reason for one more story. Go past {std_max} only on a day that needs it: \
-separate major developments landing together, each one you would put at or \
-near the top of an ordinary day (a frontier model release AND an unrelated \
-major government action, say). That happens a few times a month, not most \
-days. Within the standard range, keep a story you are torn on rather than \
-leave it out: cutting one in review is better than missing one. But \
-drafts of five to eight stories have seen about four in ten cut, so the \
-range is the rule and going over it is the exception. A quiet day can be as \
-few as {min} (or fewer if there honestly isn't enough that clears the bar). \
-Never pad with low-relevance items to hit a number, and never exceed {max}.
+3. **Shortlist**: Include zero to {max} stories, depending on the evidence. \
+Zero is correct when no recent, substantive multi-agent story clears the bar. \
+Do not fill a quota: uncertain interaction, an unconfirmed date, an old \
+article, or missing evidence is a reason to leave a candidate out. Distinguish \
+new theoretical multi-agent risks from observed real-world results; both can \
+be relevant if the theory is concrete and the limitation is stated. \
+Never select a story merely to reach a minimum.
+
 4. For each kept item write a "blurb": a short paragraph stating what \
 happened and why it is significant — under about 150 words, in plain \
 sentences that each make one point. The hard limit is \
@@ -3354,9 +3348,8 @@ def format_assembly_user_prompt(
         + memo_block
         + prev_block
         + quick_block
-        + f"\n\nAssemble the issue now — a standard edition is "
-        f"{standard_range_text(target)} stories; "
-        "the exact count is your editorial call per the guidance above. Return the JSON "
+        + "\n\nAssemble the issue now. Include only recent, well-supported multi-agent "
+        "stories; zero is acceptable when none qualify. Return the JSON "
         "object now."
     )
 

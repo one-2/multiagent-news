@@ -6677,9 +6677,10 @@ class ClaudeProvider(LLMProvider):
                 logger.warning("Assembly: editor listed %d items; truncating to %d",
                                len(items), config.ISSUE_MAX_ITEMS)
                 items = items[: config.ISSUE_MAX_ITEMS]
-            # A dict with zero usable items when we *had* candidates means the
-            # model misbehaved — fall back so the digest still ships.
-            if not items and candidates:
+            # An explicit empty list is a valid editorial decision on a quiet
+            # day. Malformed or entirely invalid entries still trigger the
+            # operational fallback and its review hold.
+            if not items and candidates and parsed.get("items") != []:
                 raise ValueError("assembly returned no usable items")
             # Still no cards after the loop's re-check (or on the batch path,
             # which can't ask): say so in the preview, so a thin edition is
