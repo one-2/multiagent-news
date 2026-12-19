@@ -51,6 +51,33 @@ SEED_SOURCES: list[dict] = [
      "config": {"link_pattern": r"^/(?!(?:about|hiring|contact|village|timeline|"
                                 r"subscribe|donate|newsletter|privacy|terms)(?:/|$))"
                                 r"[a-z0-9][\w-]*$"}},
+    # Research groups with first-party publication feeds or article indexes.
+    {"key": "cambridge_prorok", "name": "Prorok Lab (Cambridge)", "type": SourceType.RSS,
+     "url": "https://www.proroklab.org/", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://www.proroklab.org/rss.xml"}},
+    {"key": "ntu_agents_lab", "name": "Autonomous Agents Research Group (NTU)", "type": SourceType.HTML,
+     "url": "https://agents-lab.org/blog/", "category": CATEGORY_ORGS,
+     "config": {"link_pattern": r"^/blog/[\w-]+/?$", "limit": 20, "article_metadata_limit": 8}},
+    # Release feeds give directly attributable research infrastructure updates;
+    # they do not stand in for all of a group's papers or news.
+    {"key": "farama_pettingzoo", "name": "Farama PettingZoo releases", "type": SourceType.RSS,
+     "url": "https://github.com/Farama-Foundation/PettingZoo", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://github.com/Farama-Foundation/PettingZoo/releases.atom"}},
+    {"key": "flair_jaxmarl", "name": "FLAIR JaxMARL releases", "type": SourceType.RSS,
+     "url": "https://github.com/FLAIROx/JaxMARL", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://github.com/FLAIROx/JaxMARL/releases.atom", "same_publication_as": "flair_oxford"}},
+    {"key": "prorok_vmas", "name": "Prorok Lab VMAS releases", "type": SourceType.RSS,
+     "url": "https://github.com/proroklab/VectorizedMultiAgentSimulator", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://github.com/proroklab/VectorizedMultiAgentSimulator/releases.atom", "same_publication_as": "cambridge_prorok"}},
+    {"key": "ntu_pysaga", "name": "NTU Autonomous Agents pySaga releases", "type": SourceType.RSS,
+     "url": "https://github.com/ntu-agents/pysaga", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://github.com/ntu-agents/pysaga/releases.atom", "same_publication_as": "ntu_agents_lab"}},
+    {"key": "agents_epymarl", "name": "Autonomous Agents EPyMARL releases", "type": SourceType.RSS,
+     "url": "https://github.com/uoe-agents/epymarl", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://github.com/uoe-agents/epymarl/releases.atom", "same_publication_as": "ntu_agents_lab"}},
+    {"key": "open_spiel", "name": "Google DeepMind OpenSpiel releases", "type": SourceType.RSS,
+     "url": "https://github.com/google-deepmind/open_spiel", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://github.com/google-deepmind/open_spiel/releases.atom", "same_publication_as": "deepmind"}},
     {"key": "swarmchase", "name": "swarmcha.se", "type": SourceType.HTML,
      "url": "https://swarmcha.se/", "category": CATEGORY_ORGS,
      "config": {"link_pattern": r"^/posts/[\w-]+/?$", "limit": 10}},
