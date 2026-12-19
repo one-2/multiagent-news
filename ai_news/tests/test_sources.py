@@ -907,6 +907,6 @@ def test_legacy_sources_are_retired():
 
     retired = {"good_ancestors", "transluce", "generalist", "cerebras",
                "guidelight", "aisi_us_caisi", "aisi_eu", "transformer_circuits",
-               "benjamintodd", "lawfare", "chinatalk", "hf_papers", "australia_ai"}
+               "benjamintodd", "lawfare", "chinatalk", "australia_ai"}
     assert retired <= RETIRED_SOURCE_KEYS
     assert retired.isdisjoint(s["key"] for s in SEED_SOURCES)

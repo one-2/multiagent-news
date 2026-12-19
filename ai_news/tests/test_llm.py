@@ -1093,7 +1093,7 @@ async def test_claude_assemble_clamps_target_into_envelope():
     # _complete(model, system, user, ...) — neither system nor user may carry 999.
     model, system, user = prov._complete.call_args.args[:3]
     assert "999" not in system and "999" not in user
-    assert f"never exceed {config.ISSUE_MAX_ITEMS}" in system
+    assert f"Include zero to {config.ISSUE_MAX_ITEMS} stories" in system
 
 
 async def test_claude_assemble_parses_recommended_flag():

@@ -170,7 +170,7 @@ SEED_SOURCES: list[dict] = [
     {"key": "hackernews", "name": "Hacker News", "type": SourceType.HACKERNEWS,
      "url": "https://news.ycombinator.com/", "category": CATEGORY_FORUMS,
      "config": {"min_points": 100, "max_items": 20, "multiagent_prefilter": True}},
-    {"key": "hf_papers", "name": "Hugging Face Daily Papers", "type": "hf_papers",
+    {"key": "hf_papers", "name": "Hugging Face Daily Papers", "type": SourceType.HF_PAPERS,
      "url": "https://huggingface.co/api/daily_papers", "category": CATEGORY_FORUMS},
     {"key": "qwen_blog", "name": "Qwen Blog", "type": SourceType.RSS,
      "url": "https://qwenlm.github.io/blog/", "category": CATEGORY_LABS,
