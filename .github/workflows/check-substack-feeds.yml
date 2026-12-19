@@ -30,10 +30,9 @@ jobs:
                   continue
               fields = {k.value: v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant)}
               config = fields.get('config')
-              if not isinstance(config, ast.Dict):
-                  continue
-              config_fields = {k.value: v for k, v in zip(config.keys, config.values) if isinstance(k, ast.Constant)}
-              url = config_fields.get('feed_url')
+              config_fields = ({k.value: v for k, v in zip(config.keys, config.values) if isinstance(k, ast.Constant)}
+                               if isinstance(config, ast.Dict) else {})
+              url = config_fields.get('feed_url') or fields.get('url')
               if isinstance(url, ast.Constant) and isinstance(url.value, str) and '.substack.com/feed' in url.value:
                   name = fields.get('key')
                   if isinstance(name, ast.Constant):
@@ -47,14 +46,14 @@ jobs:
                       data = response.read(3_000_000)
                       root = ET.fromstring(data)
                       entries = len(root.findall('.//item')) + len(root.findall('.//{http://www.w3.org/2005/Atom}entry'))
-                      return name, response.status, entries
+                      return name, response.status, entries, response.headers.get('server', '')
               except Exception as exc:
-                  return name, getattr(exc, 'code', type(exc).__name__), 0
+                  return name, getattr(exc, 'code', type(exc).__name__), 0, getattr(exc, 'headers', {}).get('server', '')
 
           results = []
           with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-              for name, status, entries in pool.map(check, feeds):
-                  results.append((name, status, entries))
-                  print(f'{name}: HTTP {status}, {entries} entries', flush=True)
-          print(f'TOTAL {len(results)}; HTTP 200 with entries: {sum(status == 200 and entries > 0 for _, status, entries in results)}')
+              for name, status, entries, server in pool.map(check, feeds):
+                  results.append((name, status, entries, server))
+                  print(f'{name}: HTTP {status}, {entries} entries, server={server}', flush=True)
+          print(f'TOTAL {len(results)}; HTTP 200 with entries: {sum(status == 200 and entries > 0 for _, status, entries, _ in results)}')
           PY
