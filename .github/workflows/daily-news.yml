@@ -3,8 +3,8 @@ name: Publish daily multi-agent news
 on:
   workflow_dispatch:
   schedule:
-    # 07:00 UTC daily; GitHub schedules can be delayed.
-    - cron: '0 7 * * *'
+    # 21:30 UTC daily = 08:30 GMT+11 on the next day; GitHub schedules can be delayed.
+    - cron: '30 21 * * *'
 
 permissions:
   contents: write
