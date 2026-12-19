@@ -782,6 +782,9 @@ Provide passed_over reasons for significant candidates you do not select.
 
 3. **Shortlist**: Include zero to {max} stories, depending on the evidence. \
 Zero is correct when no recent, substantive multi-agent story clears the bar. \
+Choose about three to five distinct, important developments when the evidence \
+supports it; add more only when each is comparably significant. Prefer concrete \
+results and measured deployments over an abstract that merely proposes a threat. \
 Do not fill a quota: uncertain interaction, an unconfirmed date, an old \
 article, or missing evidence is a reason to leave a candidate out. Distinguish \
 new theoretical multi-agent risks from observed real-world results; both can \
@@ -3234,7 +3237,7 @@ def format_assembly_user_prompt(
             f"source: {_fence(c.get('source_name', ''), limit=200)}\n"
             f"title: {_title_field(c)}\n"
             f"url: {_fence(c['url'], limit=400)}\n"
-            f"summary: {_fence(c.get('summary') or '', limit=1200)}\n"
+            f"summary: {_fence(c.get('summary') or '', limit=3500)}\n"
             f"categories: {cats}\n"
         )
     # Recent items are just for de-dup, so their fields get tighter caps (titles

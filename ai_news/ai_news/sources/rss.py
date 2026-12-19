@@ -74,7 +74,10 @@ def parse_feed(content: bytes | str, source_key: str | None = None) -> list[RawI
         entry_content = entry.get("content")
         summary = strip_html(
             getattr(entry, "summary", None)
-            or (entry_content[0].get("value") if entry_content else None)
+            or (entry_content[0].get("value") if entry_content else None),
+            # Research abstracts often exceed the generic feed limit. Retain
+            # the conclusion and limitations for the editor, with a hard cap.
+            max_len=3500 if source_key in {"arxiv_ma", "arxiv_multiagent"} else 1200,
         )
         items.append(
             RawItem(

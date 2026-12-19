@@ -46,6 +46,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import json
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlparse
@@ -269,6 +270,64 @@ def _parse_date(time_attrs: str, time_text: str) -> datetime | None:
     return None
 
 
+
+def _article_metadata(content: str) -> tuple[datetime | None, str]:
+    """Extract a publication date and description from the article itself."""
+    from ai_news.pipeline.itemops import _META_TAG_RE, _META_ATTR_RE, _page_quote_text
+
+    date = None
+    for tag in _META_TAG_RE.findall(content):
+        attrs = {m.group(1).lower(): (m.group(3) if m.group(3) is not None else m.group(4))
+                 for m in _META_ATTR_RE.finditer(tag)}
+        key = (attrs.get("property") or attrs.get("name") or "").lower()
+        if key in {"article:published_time", "datepublished", "publication_date", "citation_publication_date"}:
+            value = attrs.get("content", "")
+            date = _parse_date(f'datetime="{value}"', value)
+            if date:
+                break
+    if date is None:
+        for raw in re.findall(r'<script\b[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', content, re.I | re.S):
+            try:
+                data = json.loads(raw)
+            except (ValueError, TypeError):
+                continue
+            def find_article(node):
+                if isinstance(node, list):
+                    return next((v for x in node if (v := find_article(x))), None)
+                if isinstance(node, dict):
+                    typ = node.get("@type", "")
+                    types = [typ] if isinstance(typ, str) else typ if isinstance(typ, list) else []
+                    if any(t in {"Article", "NewsArticle", "BlogPosting", "ScholarlyArticle"} for t in types):
+                        return node.get("datePublished")
+                    return find_article(node.get("@graph"))
+                return None
+            value = find_article(data)
+            if isinstance(value, str):
+                date = _parse_date(f'datetime="{value}"', value)
+                if date:
+                    break
+    _, description = _page_quote_text(content)
+    return date, description
+
+
+async def _enrich_articles(items: list[RawItem], limit: int) -> None:
+    """Read a bounded number of undated index links using the guarded fetcher."""
+    from ai_news.pipeline.itemops import _fetch_page_html, _fetchable_page_url
+    sem = asyncio.Semaphore(3)
+    async def read(item):
+        if not _fetchable_page_url(item.url):
+            return
+        async with sem:
+            try:
+                content = await _fetch_page_html(item.url)
+                published, description = _article_metadata(content)
+                item.published_at = published or item.published_at
+                if description and not item.summary:
+                    item.summary = description
+            except Exception as exc:
+                logger.info("Could not enrich article %s: %s", item.url, exc_text(exc))
+    await asyncio.gather(*(read(it) for it in [x for x in items if x.published_at is None][:limit]))
+
 def parse_index(
     content: bytes | str,
     *,
@@ -425,6 +484,13 @@ class HTMLAdapter(SourceAdapter):
                 source_key=source.key,
                 limit=limit,
             )
+            # Opt-in and capped: only sources whose index omits article dates.
+            try:
+                article_limit = max(0, min(int(cfg.get("article_metadata_limit", 0)), 12))
+            except (TypeError, ValueError):
+                article_limit = 0
+            if article_limit:
+                await _enrich_articles(items, article_limit)
             # The shared helper to_utc-normalises both sides — a SQLite round-trip
             # hands the cursor back naive, and our <time> dates are always aware.
             return filter_since(items, since)
