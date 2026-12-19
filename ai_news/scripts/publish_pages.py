@@ -96,6 +96,7 @@ def page(report, archive, *, nested=False):
 
 
 def build_feed(archive, base_url):
+    from ai_news import config
     rss = ET.Element('rss', {'version': '2.0'})
     channel = ET.SubElement(rss, 'channel')
     for k, v in [('title', 'Multi-Agent News'), ('link', base_url + '/'),
@@ -107,8 +108,10 @@ def build_feed(archive, base_url):
         ET.SubElement(item, 'title').text = report['subject']
         ET.SubElement(item, 'link').text = url
         ET.SubElement(item, 'guid', {'isPermaLink': 'true'}).text = url
-        date_utc = datetime.combine(date.fromisoformat(report['run_date']), datetime.min.time(), tzinfo=timezone.utc)
-        ET.SubElement(item, 'pubDate').text = format_datetime(date_utc, usegmt=True)
+        # run_date is an editorial-timezone day. Its midnight there is never later
+        # than the publish run; midnight UTC is, for a morning run east of UTC.
+        start = datetime.combine(date.fromisoformat(report['run_date']), datetime.min.time(), tzinfo=config.EDITORIAL_TZ)
+        ET.SubElement(item, 'pubDate').text = format_datetime(start.astimezone(timezone.utc), usegmt=True)
         ET.SubElement(item, 'description').text = ''.join(
             f'<h2><a href="{html.escape(_url(story["url"]), quote=True)}">{html.escape(story["title"])}</a></h2>'
             f'<p>{html.escape(story["blurb"])}</p>' for story in report['selected_items'])
