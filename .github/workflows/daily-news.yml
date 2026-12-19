@@ -45,7 +45,15 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           test -n "$ANTHROPIC_API_KEY" || { echo 'Add ANTHROPIC_API_KEY to repository Actions secrets.' >&2; exit 1; }
-          python app/ai_news/scripts/daily_pages_run.py --output "$RUNNER_TEMP/news-report.json" --history-dir site/editions
+          python app/ai_news/scripts/daily_pages_run.py --output "$RUNNER_TEMP/news-report.json" --history-dir site/editions --diagnostics "$RUNNER_TEMP/news-diagnostics.json"
+      - name: Save source and selection diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: news-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/news-diagnostics.json
+          retention-days: 90
+          if-no-files-found: warn
       - name: Render archive and RSS
         run: python app/ai_news/scripts/publish_pages.py --report "$RUNNER_TEMP/news-report.json" --site site
       - name: Commit and publish
