@@ -110,9 +110,6 @@ SEED_SOURCES: list[dict] = [
      "config": {"link_pattern": r"^/gradient-updates/[\w-]+$"}},
 
     # --- Papers, forums & discussion ----------------------------------------
-    {"key": "las_papers", "name": "LargeAgentSystems.org Papers", "type": SourceType.RSS,
-     "url": "https://www.largeagentsystems.org", "category": CATEGORY_FORUMS,
-     "config": {"feed_url": "https://raw.githubusercontent.com/Gigascale-Labs/las-new-papers/main/data/feed.xml"}},
     {"key": "arxiv_ma", "name": "arXiv (cs.MA · cs.GT)", "type": SourceType.RSS,
      "url": "https://arxiv.org/list/cs.MA/recent", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://rss.arxiv.org/rss/cs.MA+cs.GT"}},
@@ -264,6 +261,7 @@ for _spec in SEED_SOURCES:
 del _spec
 
 RETIRED_SOURCE_KEYS: set[str] = {
+    "las_papers",  # open-questions roundup; individual arXiv feed remains
     "risingtide", "aisi_other", "substack_blocked",
     "spacex", "xai", "meta_ai", "deepseek", "multilateral",
     "aisi_uk", "aisi_uk_blog", "aisi_us_caisi", "aisi_japan", "aisi_singapore",

@@ -178,8 +178,11 @@ Prioritise substantive new evidence about interacting agents: multi-agent resear
 and reinforcement learning, coordination and competition, swarms and fleets,
 agent societies and social networks, agent economies and markets, inter-agent
 protocols, and commercial or personal-agent deployments. Include governance,
-safety, and misuse when specifically connected to these systems. A meaningful
-single-agent deployment can matter if it changes the emerging agent ecosystem.
+safety, and misuse when specifically connected to these systems. A story must provide concrete evidence of multiple distinct AI agents interacting,
+coordinating, competing, or operating together, or of infrastructure or governance
+explicitly designed for such interaction. A single agent using tools, a standalone
+model evaluation, alignment finding, or generic agent platform is insufficient on
+its own. Do not infer multiple agents from the word agentic or from speculation.
 Prefer concrete results, observed deployments and significant new mechanisms to
 speculation, marketing, broad AI policy, generic frontier model releases or
 single-agent benchmarks. Do not exclude a source merely because it is a roundup:
@@ -358,9 +361,9 @@ consistent with the reason you just wrote:
     - 85-100 = exceptional evidence of a consequential multi-agent development,
       large-scale deployment, important new mechanism or systemic effect.
   Score the actual multi-agent relevance, novelty, magnitude and evidence. Avoid
-  rewarding prominence alone. Relevant commercial agent deployment counts even
-  when the individual system is not itself multi-agent. If a roundup contains
-  relevant papers, score its strongest supported finding, and say which it is.
+  rewarding prominence alone. Score below 40 when there is no concrete evidence
+  of multiple interacting agents or infrastructure explicitly designed for them.
+  When date or interaction is unknown, say so; do not assume recency or scale.
 - "quick_take": boolean. true only for substantive shortform content — a notable \
 tweet, quote, or one-liner take from a researcher, lab leader, or policymaker \
 that carries real capability / safety / governance signal but is too short or \
@@ -673,6 +676,13 @@ only when there is one — a TREND CONTEXT block, STANDING EDITORIAL NOTES, the 
 PREVIOUS EDITION (with STORIES DROPPED IN REVIEW beneath it), and the \
 QUICK-TAKE CANDIDATES pool (which may repeat a high-scoring candidate from the \
 news list — the same item, not a duplicate story). Your job:
+
+Select only stories with evidence of multi-agent interaction or infrastructure
+explicitly built for it. Exclude standalone model safety findings, single-agent
+evaluations and generic agent platforms even when highly scored. Prefer a shorter
+issue to filling slots with marginal stories. Do not treat missing publication
+dates as evidence a story is new. For each selected story explain the interaction,
+number or scale of agents where known, and the evidence; do not invent these.
 
 1. **De-duplicate**: drop any candidate that is the same story as something in \
 the recent issues, or a near-duplicate of another candidate. A candidate is the \

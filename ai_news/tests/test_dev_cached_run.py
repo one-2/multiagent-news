@@ -34,7 +34,7 @@ def test_offline_replay_reports_fixture_candidates(tmp_path):
         cwd=root, env=env, capture_output=True, text=True, timeout=90, check=True,
     )
     report = json.loads(result.stdout)
-    assert set(report["sources"]) == {"aivillage_blog", "swarmchase", "las_papers"}
+    assert set(report["sources"]) == {"aivillage_blog", "swarmchase"}
     assert all(source["bytes"] > 0 for source in report["sources"].values())
     assert report["ingested"] == len(report["candidates"]) > 0
     assert report["sent_to"] == 0

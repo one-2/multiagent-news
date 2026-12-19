@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 CACHE_DIR = ROOT / "tests" / "fixtures" / "cached_sources"
-DEFAULT_KEYS = ("aivillage_blog", "swarmchase", "las_papers")
+DEFAULT_KEYS = ("aivillage_blog", "swarmchase")
 
 
 def source_url(spec) -> str:
