@@ -70,7 +70,9 @@ async def replay(args, keys, snapshots, specs, database_url):
 
     from ai_news.db import create_all, dispose_db, init_db, session_scope
     from ai_news.llm.provider import StubProvider, get_provider
-    from ai_news.models import Item, LlmUsage, Source
+    from ai_news.models import Item, ItemStatus, Issue, IssueStatus, LlmUsage, Source
+    from ai_news.anomalies import stub_assembled
+    from datetime import date
     from ai_news.pipeline.run import run_daily
     from ai_news.sources import html, rss
     from ai_news.sources.seed import ensure_sources_seeded
@@ -96,6 +98,30 @@ async def replay(args, keys, snapshots, specs, database_url):
         await create_all()
         async with session_scope() as session:
             await ensure_sources_seeded(session)
+            # Rehydrate published editions for cross-day dedup in the isolated
+            # database. Only the public, minimal archive is imported.
+            history_dir = getattr(args, "history_dir", None)
+            seen_urls = set()
+            if history_dir:
+                from ai_news import config
+                for path in sorted(history_dir.glob("*.json"))[-30:]:
+                    prior = json.loads(path.read_text(encoding="utf-8"))
+                    prior_date = date.fromisoformat(prior["run_date"])
+                    if prior_date >= config.editorial_today():
+                        continue
+                    issue = Issue(run_date=prior_date, status=IssueStatus.SENT,
+                                  subject=prior.get("subject") or "Digest")
+                    session.add(issue)
+                    await session.flush()
+                    for position, row in enumerate(prior.get("selected_items", [])):
+                        url = row.get("url")
+                        if not isinstance(url, str) or not url.startswith(("https://", "http://")) or url in seen_urls:
+                            continue
+                        seen_urls.add(url)
+                        session.add(Item(url=url, title=(row.get("title") or url)[:2000],
+                                         blurb=row.get("blurb") or "", position=position,
+                                         issue_id=issue.id, status=ItemStatus.INCLUDED, categories={}))
+                await session.flush()
             sources = (await session.execute(select(Source))).scalars().all()
             for source in sources:
                 source.enabled = source.key in keys
@@ -119,12 +145,16 @@ async def replay(args, keys, snapshots, specs, database_url):
                     .order_by(Item.relevance_score.desc(), Item.url)
                 )).all()
                 usage = (await session.execute(select(LlmUsage))).scalars().all()
+                issue = await session.get(Issue, __import__("uuid").UUID(summary.issue_id)) if summary.issue_id else None
+                current = [(key, item) for key, item in rows if issue and item.issue_id == issue.id]
+                current.sort(key=lambda pair: pair[1].position if pair[1].position is not None else 99999)
                 return {
                     **summary.as_dict(),
                     "provider": provider.name,
                     "lookback_days": args.lookback_days,
                     "usage_records": len(usage),
                     "recorded_cost_usd": round(sum(row.cost_usd for row in usage), 6),
+                    "stub_assembled": stub_assembled(issue.ops_notes if issue else []),
                     "sources": {
                         key: {
                             "bytes": len(snapshots[key]),
@@ -138,7 +168,7 @@ async def replay(args, keys, snapshots, specs, database_url):
                         {"source": key, "title": item.title, "url": item.url,
                          "published_at": item.published_at.isoformat() if item.published_at else None,
                          "score": item.relevance_score, "blurb": item.blurb}
-                        for key, item in rows if item.issue_id is not None
+                        for key, item in current
                     ],
                     "candidates": [
                         {"source": key, "title": item.title, "url": item.url,
@@ -155,6 +185,8 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--keys", default=",".join(DEFAULT_KEYS), help="Comma-separated RSS/HTML source keys")
     parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
+    parser.add_argument("--history-dir", type=Path, default=None,
+                        help="Import prior public editions for deduplication")
     parser.add_argument("--refresh", action="store_true", help="Download and replace the selected snapshots")
     parser.add_argument("--live", action="store_true", help="Use Anthropic for paid scoring and assembly")
     parser.add_argument("--lookback-days", type=int, default=3,

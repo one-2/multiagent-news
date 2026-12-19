@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Fetch current RSS/HTML sources and assemble a dry-run edition for Pages."""
+import argparse
+import asyncio
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+# A public Pages run uses a bounded, known model configuration and never sends.
+os.environ.update({
+    'MANIFOLD_ENABLED': 'false', 'ENGAGEMENT_ENRICH_ENABLED': 'false',
+    'AI_FUNDING_ENABLED': 'false', 'ROUNDUP_EXTRACT_ENABLED': 'false',
+    'FIRST_RUN_LOOKBACK_DAYS': '3', 'OPENROUTER_API_KEY': '',
+    'AI_DEFAULT_MODEL': 'claude-haiku-5-5', 'AI_ASSEMBLY_MODEL': 'claude-sonnet-5-5',
+    'AI_ASSEMBLY_WEB_SEARCH': '0', 'AI_SCORING_USE_BATCH': '0',
+})
+
+from ai_news.sources.base import get_with_retry  # noqa: E402
+from ai_news.sources.seed import SEED_SOURCES  # noqa: E402
+from dev_cached_run import replay, source_url  # noqa: E402
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--history-dir', type=Path, required=True)
+    args = parser.parse_args()
+    if not os.getenv('ANTHROPIC_API_KEY'):
+        raise SystemExit('ANTHROPIC_API_KEY is required; no edition generated')
+    specs = {s['key']: s for s in SEED_SOURCES if str(s['type']) in ('rss', 'html')}
+    snapshots, failures = {}, {}
+    sem = asyncio.Semaphore(5)
+
+    async def fetch(key):
+        async with sem:
+            try:
+                response = await asyncio.wait_for(get_with_retry(
+                    source_url(specs[key]), timeout=15.0,
+                    user_agent='multiagent-news-pages/1.0'), timeout=40.0)
+                snapshots[key] = response.content
+            except Exception as exc:
+                failures[key] = type(exc).__name__
+
+    await asyncio.gather(*(fetch(k) for k in specs))
+    keys = [k for k in specs if k in snapshots]
+    print(f'Fetched {len(keys)}/{len(specs)} RSS/HTML sources; failed: {sorted(failures)}', file=sys.stderr)
+    if len(keys) < len(specs) // 2 or not ({'arxiv_ma', 'arxiv_multiagent'} & set(keys)):
+        raise SystemExit('Too many sources unavailable; preserving the existing edition')
+    with tempfile.TemporaryDirectory(prefix='ai-news-pages-') as td:
+        report = await replay(SimpleNamespace(live=True, lookback_days=3, history_dir=args.history_dir),
+                              keys, snapshots, specs, f'sqlite+aiosqlite:///{Path(td) / "run.sqlite"}')
+    print(f"Recorded model cost: ${report['recorded_cost_usd']:.4f}; usage records: {report['usage_records']}", file=sys.stderr)
+    if report['stub_assembled'] or not report['selected_items']:
+        raise SystemExit('No suitable editor-selected stories; preserving the existing edition')
+    unscored = sum(1 for item in report['candidates'] if item['status'] == 'new')
+    if unscored:
+        raise SystemExit(f'{unscored} candidates remain unscored; preserving the existing edition')
+    args.output.write_text(json.dumps(report, indent=2), encoding='utf-8')
+
+
+if __name__ == '__main__':
+    asyncio.run(main())
