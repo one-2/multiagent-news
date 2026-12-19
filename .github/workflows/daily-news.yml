@@ -1,0 +1,63 @@
+name: Publish daily multi-agent news
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 07:00 UTC daily; GitHub schedules can be delayed.
+    - cron: '0 7 * * *'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: daily-multiagent-news
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out application
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: app
+          persist-credentials: false
+      - name: Check out published archive
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: app/ai_news/requirements.txt
+      - name: Install application dependencies
+        run: |
+          python -m pip install -r app/ai_news/requirements.txt
+          python -m pip install -e app/packages/shared
+      - name: Fetch, score, and assemble
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          test -n "$ANTHROPIC_API_KEY" || { echo 'Add ANTHROPIC_API_KEY to repository Actions secrets.' >&2; exit 1; }
+          python app/ai_news/scripts/daily_pages_run.py --output "$RUNNER_TEMP/news-report.json" --history-dir site/editions
+      - name: Render archive and RSS
+        run: python app/ai_news/scripts/publish_pages.py --report "$RUNNER_TEMP/news-report.json" --site site
+      - name: Commit and publish
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html feed.xml site.css editions
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Publish daily multi-agent news'
+          git push origin HEAD:gh-pages
+          # A GITHUB_TOKEN push does not itself trigger a Pages build.
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent
