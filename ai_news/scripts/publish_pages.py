@@ -72,6 +72,9 @@ def clean_report(report):
                       'venue': str(item.get('venue') or '')})
     if not items:
         raise ValueError('empty edition is not publishable')
+    catalog = source_catalog()
+    # Stable ordering preserves the editor's ranking within each publication type.
+    items.sort(key=lambda item: 0 if source_label(item, catalog).startswith('Blog post') else 1)
     return {'run_date': run_date, 'subject': str(report.get('subject') or 'Multi-Agent News'),
             'selected_items': items}
 

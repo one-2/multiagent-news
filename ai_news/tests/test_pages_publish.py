@@ -77,3 +77,17 @@ def test_every_seed_has_a_prelabeled_publication_type():
     assert sources['lesswrong_top']['publication_type'] == 'blog_post'
     assert sources['scout_agent_networks']['publication_type'] == 'article'
     assert sources['ntu_pysaga']['publication_type'] == 'software_release'
+
+
+def test_blog_posts_appear_first_and_keep_relative_order(tmp_path):
+    report = {'run_date': '2026-12-19', 'selected_items': [
+        {'title': 'Paper one', 'url': 'https://arxiv.org/abs/1', 'blurb': 'a', 'source': 'arxiv_ma'},
+        {'title': 'Blog one', 'url': 'https://lesswrong.com/posts/1', 'blurb': 'b', 'source': 'lesswrong_top'},
+        {'title': 'Paper two', 'url': 'https://arxiv.org/abs/2', 'blurb': 'c', 'source': 'arxiv_ma'},
+        {'title': 'Blog two', 'url': 'https://simonwillison.net/post/', 'blurb': 'd', 'source': 'simonwillison'},
+    ]}
+    path = tmp_path / 'report.json'
+    path.write_text(json.dumps(report))
+    publish(path, tmp_path / 'site')
+    saved = json.loads((tmp_path / 'site/editions/2026-12-19.json').read_text())
+    assert [x['title'] for x in saved['selected_items']] == ['Blog one', 'Blog two', 'Paper one', 'Paper two']
