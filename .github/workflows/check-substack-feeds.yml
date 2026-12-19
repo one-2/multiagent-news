@@ -19,6 +19,8 @@ jobs:
           python - <<'PY'
           import ast
           import asyncio
+          import json
+          import os
           import sys
           import concurrent.futures
           import urllib.error
@@ -83,5 +85,15 @@ jobs:
               for name, status, entries in output:
                   print(f'APP {name}: HTTP {status}, {entries} entries', flush=True)
               print(f'APP TOTAL {len(output)}; HTTP 200 with entries: {sum(status == 200 and entries > 0 for _, status, entries in output)}')
+              path = Path(os.environ['RUNNER_TEMP']) / 'feed-check.json'
+              path.write_text(json.dumps({'plain': results, 'app_fetcher': output}, indent=2))
           asyncio.run(run_app_fetcher())
           PY
+      - name: Save feed-check diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: feed-check-${{ github.run_id }}
+          path: ${{ runner.temp }}/feed-check.json
+          retention-days: 90
+          if-no-files-found: warn
