@@ -1,0 +1,60 @@
+name: Check Substack feed access
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+      - name: Check configured Substack-hosted feeds
+        shell: bash
+        run: |
+          python - <<'PY'
+          import ast
+          import concurrent.futures
+          import urllib.error
+          import urllib.request
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          tree = ast.parse(Path('ai_news/ai_news/sources/seed.py').read_text())
+          seed = next(n.value for n in tree.body if isinstance(n, ast.AnnAssign) and getattr(n.target, 'id', '') == 'SEED_SOURCES')
+          feeds = []
+          for node in seed.elts:
+              if not isinstance(node, ast.Dict):
+                  continue
+              fields = {k.value: v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant)}
+              config = fields.get('config')
+              if not isinstance(config, ast.Dict):
+                  continue
+              config_fields = {k.value: v for k, v in zip(config.keys, config.values) if isinstance(k, ast.Constant)}
+              url = config_fields.get('feed_url')
+              if isinstance(url, ast.Constant) and isinstance(url.value, str) and '.substack.com/feed' in url.value:
+                  name = fields.get('key')
+                  if isinstance(name, ast.Constant):
+                      feeds.append((name.value, url.value))
+
+          def check(pair):
+              name, url = pair
+              try:
+                  req = urllib.request.Request(url, headers={'User-Agent': 'multiagent-news-feed-check/1.0'})
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      data = response.read(3_000_000)
+                      root = ET.fromstring(data)
+                      entries = len(root.findall('.//item')) + len(root.findall('.//{http://www.w3.org/2005/Atom}entry'))
+                      return name, response.status, entries
+              except Exception as exc:
+                  return name, getattr(exc, 'code', type(exc).__name__), 0
+
+          results = []
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              for name, status, entries in pool.map(check, feeds):
+                  results.append((name, status, entries))
+                  print(f'{name}: HTTP {status}, {entries} entries', flush=True)
+          print(f'TOTAL {len(results)}; HTTP 200 with entries: {sum(status == 200 and entries > 0 for _, status, entries in results)}')
+          PY
