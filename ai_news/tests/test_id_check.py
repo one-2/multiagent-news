@@ -412,6 +412,8 @@ async def test_assembly_lists_both_releases_of_one_post_after_the_correction(
     """The morning itself: both lines reach the register, and nothing is
     dropped."""
     monkeypatch.setattr(config, "ASSEMBLY_WEB_SEARCH", True)
+    monkeypatch.setattr(config, "RELEASES_MAX", 3)
+    monkeypatch.setattr(config, "RELEASES_REVISE_MAX", 3)
     prov = ClaudeProvider(api_key="sk-ant-test")
     cands = [AssembleCandidate(i, "T", f"https://u.example/{i}", "s", "S",
                                relevance_score=90)

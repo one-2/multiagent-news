@@ -191,9 +191,11 @@ def test_quick_take_is_verbatim_quotable():
 def test_seeded():
     from ai_news.sources.seed import SEED_SOURCES
 
-    (spec,) = [s for s in SEED_SOURCES if s["key"] == "lesswrong_quicktakes"]
-    assert str(spec["type"]) == "lesswrong_shortform"
-    assert spec["url"] == "https://www.lesswrong.com/quicktakes"
+    # Quick Takes were retired when the source set was narrowed to multi-agent
+    # coverage. The remaining LessWrong row is the high-karma feed.
+    assert not any(s["key"] == "lesswrong_quicktakes" for s in SEED_SOURCES)
+    (spec,) = [s for s in SEED_SOURCES if s["key"] == "lesswrong_top"]
+    assert "karmaThreshold=75" in spec["config"]["feed_url"]
 
 
 async def test_fetch_caps_only_fresh_segment_grace_rides_uncapped(monkeypatch):

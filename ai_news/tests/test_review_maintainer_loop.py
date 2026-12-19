@@ -530,11 +530,12 @@ def test_banner_names_a_normal_section_that_is_missing(monkeypatch):
     is named; releases and ICYMI are occasional and only listed when present.
     A section switched off in config is not "missing"."""
     _, text = _preview(_edition(), _stories(1))
-    assert _banner(text)[1] == "1 story · NO cards · NO check-in · NO Vibes"
+    # Check-ins and Vibes are disabled in this dev configuration.
+    assert _banner(text)[1] == "1 story · NO cards"
     monkeypatch.setattr(config, "VIBES_ENABLED", False)
     monkeypatch.setattr(config, "QUICK_TAKES_MAX", 0)
     _, text = _preview(_edition(icymi=[{"url": "http://i/1", "note": "n"}]), _stories(2))
-    assert _banner(text)[1] == "2 stories · 1 ICYMI · NO check-in"
+    assert _banner(text)[1] == "2 stories · 1 ICYMI"
 
 
 def test_banner_counts_the_runs_notes_by_stage():

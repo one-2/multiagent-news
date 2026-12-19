@@ -142,7 +142,11 @@ def test_parse_icymi_validates_dedupes_and_caps(monkeypatch):
     assert _messages() == ""
 
 
-def test_parse_revise_icymi_is_tristate_and_accepts_relists():
+def test_parse_revise_icymi_is_tristate_and_accepts_relists(monkeypatch):
+    # ICYMI is intentionally off in the dev configuration. Enable the section
+    # here so this test exercises validation rather than the feature flag.
+    monkeypatch.setattr(config, "ICYMI_MAX", 3)
+    monkeypatch.setattr(config, "ICYMI_REVISE_MAX", 3)
     data = ReviseInput(
         subject="S", current_items=[{"item_id": "a"}], candidates=[{"item_id": "c"}],
         recent=[], feedback="", icymi=[_entry()],

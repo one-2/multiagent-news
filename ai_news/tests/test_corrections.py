@@ -1716,7 +1716,7 @@ def test_the_system_prompt_names_every_block_the_user_message_carries_in_order()
 def test_the_prompt_carries_the_guards_the_date_and_no_unfilled_token():
     p = prompts.CORRECTION_SYSTEM_PROMPT
     assert prompts.UNTRUSTED_CONTENT_GUARD in p and prompts.READER_VOICE_GUARD in p
-    assert "# Newer than your training data" in p          # the post-cutoff note
+    assert "newer than your training data is never a reason to doubt" in p
     assert not re.findall(r"\{[a-z_]+\}", p)
     assert _full_user_prompt().startswith(f"Today's date: {config.editorial_today():%Y-%m-%d}.")
     # Lengths are word budgets and character limits, never sentence counts.

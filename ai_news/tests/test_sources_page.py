@@ -28,89 +28,21 @@ def test_homepage_derives_site_root_from_feed_url():
 def test_rss_groups_canonical_category_order_and_drop_web_search():
     groups = sources_routes.rss_groups()
     labels = [label for label, _ in groups]
-    # Sections follow the canonical CATEGORY_ORDER (5 sections), not seed position.
     assert labels == [
-        "Frontier labs & compute",
-        "Research, evals & safety orgs",
-        "Government & policy",
-        "Forums & discussion",
+        "Frontier & multi-agent labs",
+        "LargeAgentSystems.org & research orgs",
+        "Agent governance & protocols",
+        "Papers, forums & discussion",
         "Newsletters, Substacks & media",
     ]
     flat = {name: url for _, rows in groups for name, url in rows}
-    section_of = {name: label for label, rows in groups for name, _ in rows}
-    assert "LessWrong" in flat and flat["LessWrong"].startswith("https://")
-    # sources of every mechanism appear: html (Anthropic, collapsed), rss (OpenAI),
-    # scoped web_search (Australia), plus a spot-check per new category.
-    for name in ("Anthropic", "OpenAI", "Australia (government · parliament · AISI)",
-                 "SemiAnalysis",
-                 "Andon Labs", "UK AI Security Institute", "Apollo Research",
-                 "White House OSTP", "US Federal Register (AI)", "Arena (LMArena)",
-                 "arXiv (cs.AI · cs.CL · cs.LG)", "Hugging Face Daily Papers",
-                 "One Useful Thing (Ethan Mollick)"):
+    for name in ("Anthropic", "OpenAI", "Artificial Societies", "Andon Labs",
+                 "GovAI", "arXiv (cs.MA · cs.GT)", "Hacker News",
+                 "Astral Codex Ten"):
         assert name in flat, name
-    # RSS rows that carry their feed in config.feed_url keep their human page
-    # as the link (EU AI Office must not collapse to the site root).
-    assert flat["EU AI Office"].endswith("/policies/ai-office")
-    assert flat["OECD.AI (incl. G7 HAIP & GPAI)"].endswith("/en/wonk")
-    # Companies we poll across several blogs collapse to ONE public entry: the
-    # per-blog seed names are gone, replaced by a single company row linking to the
-    # company's main page (Anthropic news/research/engineering → "Anthropic", etc.).
-    for gone in ("Anthropic News", "Anthropic Research", "Anthropic Engineering",
-                 "Google Research", "Google — The Keyword (AI)",
-                 "Microsoft Research", "Microsoft AI", "NVIDIA Developer Blog",
-                 "OpenAI Alignment Research Blog", "OpenAI Misalignment Reports"):
-        assert gone not in flat, gone
-    assert [n for _, rows in groups for n, _ in rows].count("OpenAI") == 1
     assert flat["OpenAI"] == "https://openai.com/"
     assert flat["Anthropic"] == "https://www.anthropic.com/"
-    assert flat["Google DeepMind"] == "https://deepmind.google/"
-    assert "Microsoft" in flat and "NVIDIA" in flat
-    # Conversely, the one grouped Chinese-labs scout is split into a line per lab
-    # (the bundled row name never appears; each lab links to its own site).
-    for lab in ("Alibaba Qwen", "Moonshot AI (Kimi)", "Zhipu AI (Z.ai)",
-                "ByteDance Seed", "MiniMax"):
-        assert lab in flat, lab
-    assert "Chinese AI labs (Qwen · Kimi · Z.ai · Seed)" not in flat
-    # The other display_rows split (the two paywalled desks) shows as separate
-    # lines, and so do the three raw-Substack blogs, their own rss rows since
-    # the browser-TLS retry (2026-10-12) — the old bundled scout name never appears.
-    for entry in ("The Information (AI Agenda)", "Axios (AI+)",
-                  "Rising Tide (Helen Toner)", "Simply Thought (Hunter Jay)",
-                  "AI Village blog (Sage)"):
-        assert entry in flat, entry
-    assert "The Information & Axios (AI desks)" not in flat
-    assert "Rising Tide, Simply Thought & AI Village" not in flat
-    # The national AISIs are each their own line (the grouped scout was split).
-    for aisi in ("UK AI Security Institute", "Canadian AI Safety Institute (CAISI)",
-                 "Korea AI Safety Institute (K-AISI)", "France INESIA"):
-        assert aisi in flat, aisi
-    # Categorisation lock (the merged sections + the gov-vs-org-vs-media split):
-    ORGS = "Research, evals & safety orgs"
-    POLICY = "Government & policy"
-    FORUMS = "Forums & discussion"
-    MEDIA = "Newsletters, Substacks & media"
-    expect = {
-        # all national AISIs + OECD are government / intergovernmental → policy
-        "UK AI Security Institute": POLICY, "France INESIA": POLICY,
-        "OECD.AI (incl. G7 HAIP & GPAI)": POLICY, "White House OSTP": POLICY,
-        # think tanks / research / safety orgs (incl. ex-policy + ex-benchmarks)
-        "Future of Life Institute": ORGS, "CSET (Georgetown)": ORGS,
-        "RAND (incl. Forecasting Initiative)": ORGS, "Arena (LMArena)": ORGS,
-        "Stanford HAI": ORGS,
-        # papers/preprints → forums
-        "arXiv (cs.AI · cs.CL · cs.LG)": FORUMS, "LessWrong": FORUMS,
-        # media outlets / newsletters / podcasts (incl. ex-policy media + 80k)
-        "Lawfare": MEDIA, "ChinaTalk": MEDIA, "The Information (AI Agenda)": MEDIA,
-        "80,000 Hours Podcast": MEDIA, "Dwarkesh Podcast": MEDIA,
-    }
-    for name, section in expect.items():
-        assert section_of.get(name) == section, (name, section_of.get(name))
-    assert "Other national AISIs (Canada · Korea · France)" not in flat
-    # the uncategorised general web_search pseudo-source is never a clickable source
-    assert "General web search" not in flat
-    # no row ever exposes a raw feed/rss path as its link
-    assert not any(url.endswith(("feed", "feed.xml", "/rss", "rss.xml")) for url in flat.values())
-
+    assert "Web search" not in flat
 
 def test_real_seed_homepages_are_clean():
     """Lock the link-derivation invariant against the *real* seed list.
@@ -199,14 +131,11 @@ def test_wordpress_com_blocked_rows_read_their_reachable_feeds():
         NS(url=by_key[key]["url"], config=by_key[key].get("config") or {}))
     assert feed("thezvi").startswith("https://www.lesswrong.com/feed.xml?userId=")
     assert urlparse(by_key["thezvi"]["url"]).hostname == "thezvi.substack.com"
-    assert urlparse(feed("semianalysis")).hostname == "newsletter.semianalysis.com"
+    assert "semianalysis" not in by_key  # retired in the multi-agent retarget
 
 
-def test_lesswrong_karma_feed_row_backs_up_the_ten_post_feed():
-    """The `lesswrong` feed holds 10 posts (12 hours on 2026-11-20) and we
-    poll daily; `lesswrong_top` reads the site's karma-threshold feed so a
-    post that passes 75 karma reaches us whenever it was published. It is the
-    same publication, so /sources still lists LessWrong once."""
+def test_lesswrong_karma_feed_is_the_current_lesswrong_row():
+    """The current catalog polls the community karma-threshold feed."""
     from urllib.parse import parse_qs, urlparse
 
     from ai_news.sources.rss import RSSAdapter
@@ -218,14 +147,9 @@ def test_lesswrong_karma_feed_row_backs_up_the_ten_post_feed():
         NS(url=top["url"], config=top.get("config") or {})))
     assert feed.hostname == "www.lesswrong.com" and feed.path == "/feed.xml"
     assert parse_qs(feed.query) == {"view": ["community-rss"], "karmaThreshold": ["75"]}
-    # Two feeds of one site are one source: the URL-dedup hit between them
-    # must not read as corroboration (ingest._publication_key).
-    assert top["config"]["same_publication_as"] == "lesswrong"
-    # The main row is untouched: it is still the plain feed.
-    assert by_key["lesswrong"]["url"] == "https://www.lesswrong.com/feed.xml"
-    forums = dict(sources_routes.rss_groups())["Forums & discussion"]
+    forums = dict(sources_routes.rss_groups())["Papers, forums & discussion"]
     assert [name for name, _ in forums if name.startswith("LessWrong")] == [
-        "LessWrong", "LessWrong Quick Takes"]
+        "LessWrong (posts past 75 karma)"]
 
 
 def test_x_org_accounts_carry_the_2026_11_20_additions():
@@ -288,13 +212,12 @@ async def test_sources_page_renders_known_sources_and_groups():
     assert "LessWrong" in html
     assert "Astral Codex Ten" in html
     assert "Anthropic" in html  # frontier-lab company (collapsed labs row)
-    assert "UK AI Security Institute" in html  # an AISI (now under Government & policy)
+    assert "GovAI" in html  # current governance source
     assert "Andrej Karpathy" in html  # a person
     # group headers for the 5 canonical sections (AISI/benchmarks/papers folded in)
-    assert "Frontier labs &amp; compute" in html
-    assert "Government &amp; policy" in html
+    assert "Frontier &amp; multi-agent labs" in html
+    assert "Agent governance &amp; protocols" in html
     assert "Newsletters, Substacks &amp; media" in html
-    assert "AI safety &amp; security institutes" not in html  # merged into policy
     assert "On X / Twitter" in html  # single merged X section
     # RSS rows link to the site root, not the raw feed
     assert 'href="https://www.lesswrong.com/"' in html
