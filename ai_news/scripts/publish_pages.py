@@ -5,6 +5,7 @@ import argparse
 import html
 import json
 import shutil
+import sys
 from datetime import date, datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
@@ -12,6 +13,37 @@ from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 BASE = 'https://www.stelliott.online/multiagent-news'
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+def source_catalog():
+    from ai_news.sources.seed import SEED_SOURCES
+    return {source['key']: source for source in SEED_SOURCES}
+
+
+def source_label(item, catalog):
+    """Use source catalog or explicit metadata; never guess a venue."""
+    source = catalog.get(item.get('source'), {})
+    name = item.get('source_name') or source.get('publication_name') or source.get('name') or ''
+    kind = item.get('publication_type') or source.get('publication_type') or ''
+    venue = item.get('venue') or ''
+    if kind in {'journal_article', 'conference_proceedings'}:
+        label = {'journal_article': 'Journal article', 'conference_proceedings': 'Conference proceedings'}[kind]
+        return f'{label} · {venue}' if venue else label
+    if (urlsplit(item['url']).hostname or '').lower() in {'arxiv.org', 'www.arxiv.org', 'export.arxiv.org'}:
+        return 'Preprint · arXiv'
+    if '/releases/' in urlsplit(item['url']).path:
+        kind = 'software_release'
+    if item.get('source') == 'lesswrong_top' and not kind:
+        kind = 'blog_post'
+    labels = {'preprint': 'Preprint', 'blog_post': 'Blog post',
+              'newsletter_article': 'Newsletter article', 'news_article': 'News article',
+              'research_update': 'Research update', 'software_release': 'Software release',
+              'podcast': 'Podcast', 'article': 'Article'}
+    label = labels.get(kind, 'Article')
+    if item.get('source') == 'lesswrong_top' and not name:
+        name = 'LessWrong'
+    return f'{label} · {name}' if name else label
 
 
 def _url(value):
@@ -34,7 +66,10 @@ def clean_report(report):
         if not title or not blurb:
             raise ValueError('selected story needs a title and blurb')
         items.append({'title': title, 'url': _url(item.get('url')), 'blurb': blurb,
-                      'source': str(item.get('source') or '')})
+                      'source': str(item.get('source') or ''),
+                      'source_name': str(item.get('source_name') or ''),
+                      'publication_type': str(item.get('publication_type') or ''),
+                      'venue': str(item.get('venue') or '')})
     if not items:
         raise ValueError('empty edition is not publishable')
     return {'run_date': run_date, 'subject': str(report.get('subject') or 'Multi-Agent News'),
@@ -46,10 +81,11 @@ def page(report, archive, *, nested=False):
     prefix = '../' if nested else './'
     display = date.fromisoformat(report['run_date']).strftime('%d %B %Y').lstrip('0')
     stories = []
+    catalog = source_catalog()
     for i, item in enumerate(report['selected_items'], 1):
         url, title, text = e(_url(item['url']), quote=True), e(item['title']), e(item['blurb'])
         stories.append(f'<article class="story"><div class="num">{i:02}</div><div>'
-                       f'<p class="label">MULTI-AGENT RESEARCH</p><h2><a href="{url}">{title}</a></h2>'
+                       f'<p class="label">{e(source_label(item, catalog))}</p><h2><a href="{url}">{title}</a></h2>'
                        f'<p class="body">{text}</p><a class="source" href="{url}">Read the source ↗</a></div></article>')
     archives = ''.join(f'<li><a href="{prefix}editions/{e(x["run_date"])}.html">'
                        f'{e(x["run_date"])} — {e(x["subject"])}</a></li>' for x in archive)

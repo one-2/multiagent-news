@@ -25,12 +25,14 @@ os.environ.update({
 from ai_news.sources.base import get_with_retry  # noqa: E402
 from ai_news.sources.seed import SEED_SOURCES  # noqa: E402
 from dev_cached_run import replay, source_url  # noqa: E402
+from pages_diagnostics import make_fetch_report, add_selection_report  # noqa: E402
 
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--history-dir', type=Path, required=True)
+    parser.add_argument('--diagnostics', type=Path, required=True)
     args = parser.parse_args()
     if not os.getenv('ANTHROPIC_API_KEY'):
         raise SystemExit('ANTHROPIC_API_KEY is required; no edition generated')
@@ -46,22 +48,42 @@ async def main():
                     user_agent='multiagent-news-pages/1.0'), timeout=40.0)
                 snapshots[key] = response.content
             except Exception as exc:
-                failures[key] = type(exc).__name__
+                response = getattr(exc, 'response', None)
+                failures[key] = {'type': type(exc).__name__,
+                                 'http_status': response.status_code if response is not None else None}
 
     await asyncio.gather(*(fetch(k) for k in specs))
     keys = [k for k in specs if k in snapshots]
+    diagnostic = make_fetch_report(specs, snapshots, failures, SEED_SOURCES)
+    args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     print(f'Fetched {len(keys)}/{len(specs)} RSS/HTML sources; failed: {sorted(failures)}', file=sys.stderr)
     if len(keys) < len(specs) // 2 or not ({'arxiv_ma', 'arxiv_multiagent'} & set(keys)):
+        diagnostic['publish_status'] = 'blocked_insufficient_source_coverage'
+        args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit('Too many sources unavailable; preserving the existing edition')
-    with tempfile.TemporaryDirectory(prefix='ai-news-pages-') as td:
-        report = await replay(SimpleNamespace(live=True, lookback_days=3, history_dir=args.history_dir),
-                              keys, snapshots, specs, f'sqlite+aiosqlite:///{Path(td) / "run.sqlite"}')
+    try:
+        with tempfile.TemporaryDirectory(prefix='ai-news-pages-') as td:
+            report = await replay(SimpleNamespace(live=True, lookback_days=3, history_dir=args.history_dir),
+                                  keys, snapshots, specs, f'sqlite+aiosqlite:///{Path(td) / "run.sqlite"}')
+    except Exception as exc:
+        diagnostic['publish_status'] = 'processing_failed'
+        diagnostic['error_type'] = type(exc).__name__
+        args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
+        raise
+    add_selection_report(diagnostic, report, specs)
+    args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     print(f"Recorded model cost: ${report['recorded_cost_usd']:.4f}; usage records: {report['usage_records']}", file=sys.stderr)
     if report['stub_assembled'] or not report['selected_items']:
+        diagnostic['publish_status'] = 'blocked_fallback_or_empty'
+        args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit('No suitable editor-selected stories; preserving the existing edition')
     unscored = sum(1 for item in report['candidates'] if item['status'] == 'new')
     if unscored:
+        diagnostic['publish_status'] = 'blocked_unscored_candidates'
+        args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit(f'{unscored} candidates remain unscored; preserving the existing edition')
+    diagnostic['publish_status'] = 'ready_to_publish'
+    args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     args.output.write_text(json.dumps(report, indent=2), encoding='utf-8')
 
 

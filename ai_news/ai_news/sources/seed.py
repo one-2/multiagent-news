@@ -306,7 +306,30 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
     "epoch": ("Epoch AI", "https://epoch.ai/"),
 }
 
+# Publication types describe what each configured source actually emits. They
+# are presentation metadata, not relevance scores or claims about a venue.
+# Scouts and link aggregators use the neutral fallback because their outputs can
+# originate from many different kinds of publication.
+_SOURCE_PUBLICATION_TYPES = {
+    "preprint": {"arxiv_ma", "arxiv_multiagent"},
+    "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel"},
+    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "simonwillison", "thezvi"},
+    "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
+    "podcast": {"dwarkesh"},
+}
+_PUBLICATION_TYPES_BY_KEY = {key: kind for kind, keys in _SOURCE_PUBLICATION_TYPES.items() for key in keys}
+
 for _spec in SEED_SOURCES:
+    if str(_spec["type"]) == str(SourceType.WEB_SEARCH) or _spec["key"] == "hackernews":
+        _spec["publication_type"] = "article"
+    elif _spec["key"] in _PUBLICATION_TYPES_BY_KEY:
+        _spec["publication_type"] = _PUBLICATION_TYPES_BY_KEY[_spec["key"]]
+    elif _spec.get("category") == CATEGORY_SUBSTACKS:
+        _spec["publication_type"] = "newsletter_article"
+    else:
+        _spec["publication_type"] = "research_update"
+    if _spec["key"] == "lesswrong_top":
+        _spec["publication_name"] = "LessWrong"
     if str(_spec["type"]) == str(SourceType.WEB_SEARCH) and _spec["key"] != "web_search":
         _spec["config"].setdefault("max_uses", 12)
 del _spec

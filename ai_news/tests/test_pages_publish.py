@@ -39,3 +39,41 @@ def test_empty_fallback_and_bad_links_do_not_replace_site(tmp_path):
         with pytest.raises(ValueError):
             publish(path, site)
         assert (site / 'index.html').read_text() == 'previous'
+
+
+def test_labels_use_evidence_and_escape_venue():
+    from scripts.publish_pages import source_label
+    assert source_label({'url': 'https://arxiv.org/abs/123', 'source': 'arxiv_ma'}, {}) == 'Preprint · arXiv'
+    assert source_label({'url': 'https://www.lesswrong.com/posts/123', 'source': 'lesswrong_top'}, {}) == 'Blog post · LessWrong'
+    assert source_label({'url': 'https://example.org/unknown', 'source': 'unknown'}, {}) == 'Article'
+    assert source_label({'url': 'https://example.org/p', 'source': 'unknown',
+                         'publication_type': 'conference_proceedings', 'venue': 'AAMAS'}, {}) == 'Conference proceedings · AAMAS'
+    assert source_label({'url': 'https://example.org/p', 'source': 'unknown',
+                         'publication_type': 'journal_article', 'venue': 'Example Journal'}, {}) == 'Journal article · Example Journal'
+
+
+def test_old_archive_names_are_derived_without_fabricating_journal(tmp_path):
+    report = {'run_date': '2026-12-19', 'selected_items': [
+        {'title': 'A paper', 'url': 'https://arxiv.org/abs/123', 'blurb': 'Evidence', 'source': 'arxiv_ma'},
+        {'title': 'A post', 'url': 'https://www.lesswrong.com/posts/123', 'blurb': 'Evidence', 'source': 'lesswrong_top'},
+        {'title': 'Unknown', 'url': 'https://example.org/x', 'blurb': 'Evidence', 'source': ''},
+    ]}
+    path = tmp_path / 'report.json'
+    path.write_text(json.dumps(report))
+    publish(path, tmp_path / 'site')
+    page = (tmp_path / 'site/index.html').read_text()
+    assert 'Preprint · arXiv' in page and 'Blog post · LessWrong' in page
+    assert '<p class="label">Article</p>' in page
+    assert 'Journal article' not in page
+
+
+def test_every_seed_has_a_prelabeled_publication_type():
+    from ai_news.sources.seed import SEED_SOURCES
+    allowed = {'article', 'preprint', 'software_release', 'blog_post', 'news_article',
+               'podcast', 'newsletter_article', 'research_update'}
+    assert all(s.get('publication_type') in allowed for s in SEED_SOURCES)
+    sources = {s['key']: s for s in SEED_SOURCES}
+    assert sources['arxiv_ma']['publication_type'] == 'preprint'
+    assert sources['lesswrong_top']['publication_type'] == 'blog_post'
+    assert sources['scout_agent_networks']['publication_type'] == 'article'
+    assert sources['ntu_pysaga']['publication_type'] == 'software_release'

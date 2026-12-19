@@ -77,6 +77,24 @@ async def replay(args, keys, snapshots, specs, database_url):
     from ai_news.sources import html, rss
     from ai_news.sources.seed import ensure_sources_seeded
 
+    adapter_counts = {}
+    original_rss_fetch = rss.RSSAdapter.fetch_new
+    original_html_fetch = html.HTMLAdapter.fetch_new
+
+    async def measured_fetch(original, adapter, source, since):
+        items = await original(adapter, source, since)
+        adapter_counts[source.key] = {
+            "returned_after_date_filter": len(items),
+            "undated": sum(item.published_at is None for item in items),
+        }
+        return items
+
+    async def measured_rss(adapter, source, since):
+        return await measured_fetch(original_rss_fetch, adapter, source, since)
+
+    async def measured_html(adapter, source, since):
+        return await measured_fetch(original_html_fetch, adapter, source, since)
+
     responses = {source_url(specs[key]): snapshots[key] for key in keys}
 
     async def cached_get(url, **kwargs):
@@ -137,6 +155,8 @@ async def replay(args, keys, snapshots, specs, database_url):
             provider.score_items = score_with_retry
         with patch.object(rss, "get_with_retry", cached_get), patch.object(
             html, "get_with_retry", cached_get
+        ), patch.object(rss.RSSAdapter, "fetch_new", measured_rss), patch.object(
+            html.HTMLAdapter, "fetch_new", measured_html
         ):
             async with session_scope() as session:
                 summary = await run_daily(session, provider=provider, dry_run=True)
@@ -155,9 +175,12 @@ async def replay(args, keys, snapshots, specs, database_url):
                     "usage_records": len(usage),
                     "recorded_cost_usd": round(sum(row.cost_usd for row in usage), 6),
                     "stub_assembled": stub_assembled(issue.ops_notes if issue else []),
+                    "editor_passed_over": (issue.draft_snapshot or {}).get("passed_over", {}) if issue else {},
+                    "ops_notes": issue.ops_notes or [] if issue else [],
                     "sources": {
                         key: {
                             "bytes": len(snapshots[key]),
+                            **adapter_counts.get(key, {}),
                             "item_statuses": dict(Counter(
                                 str(item.status) for source, item in rows if source == key
                             )),
@@ -165,16 +188,19 @@ async def replay(args, keys, snapshots, specs, database_url):
                         for key in keys
                     },
                     "selected_items": [
-                        {"source": key, "title": item.title, "url": item.url,
+                        {"source": key, "source_name": specs.get(key, {}).get("publication_name") or specs.get(key, {}).get("name", ""),
+                         "publication_type": specs.get(key, {}).get("publication_type", ""),
+                         "title": item.title, "url": item.url,
                          "published_at": item.published_at.isoformat() if item.published_at else None,
                          "score": item.relevance_score, "blurb": item.blurb}
                         for key, item in current
                     ],
                     "candidates": [
-                        {"source": key, "title": item.title, "url": item.url,
+                        {"id": str(item.id), "source": key, "title": item.title, "url": item.url,
+                         "published_at": item.published_at.isoformat() if item.published_at else None,
                          "score": item.relevance_score, "reason": item.relevance_reason,
                          "status": str(item.status), "summary": item.summary}
-                        for key, item in rows
+                        for key, item in rows if not item.issue_id or (issue and item.issue_id == issue.id)
                     ],
                 }
     finally:
