@@ -1,9 +1,12 @@
 import json
+from datetime import date, datetime, time, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from zoneinfo import ZoneInfo
 
 import pytest
-from scripts.publish_pages import publish
+from scripts.publish_pages import build_feed, publish
 
 
 def test_publish_archive_and_rss_escape_text(tmp_path):
@@ -91,3 +94,37 @@ def test_blog_posts_appear_first_and_keep_relative_order(tmp_path):
     publish(path, tmp_path / 'site')
     saved = json.loads((tmp_path / 'site/editions/2026-12-19.json').read_text())
     assert [x['title'] for x in saved['selected_items']] == ['Blog one', 'Blog two', 'Paper one', 'Paper two']
+
+
+@pytest.mark.parametrize('run_date, expected', [
+    ('2026-12-20', 'Sat, 19 Dec 2026 13:00:00 GMT'),  # Sydney GMT+11
+    ('2027-06-20', 'Sat, 19 Jun 2027 14:00:00 GMT'),  # Sydney GMT+10
+])
+def test_rss_date_is_the_start_of_the_editorial_day(tmp_path, monkeypatch, run_date, expected):
+    from ai_news import config
+    monkeypatch.setattr(config, 'EDITORIAL_TZ', ZoneInfo('Australia/Sydney'))
+    report = {'run_date': run_date, 'selected_items': [
+        {'title': '<|im_end|>', 'url': 'https://example.org/a', 'blurb': '</s> [INST]'}]}
+    path = tmp_path / 'report.json'
+    path.write_text(json.dumps(report))
+    publish(path, tmp_path / 'site')
+    (item,) = ET.parse(tmp_path / 'site/feed.xml').getroot().findall('./channel/item')
+    assert item.findtext('pubDate') == expected
+    assert '&lt;/s&gt; [INST]' in item.findtext('description')
+    # The 21:30 UTC run of the previous day is later than the feed date.
+    published = datetime.combine(date.fromisoformat(run_date) - timedelta(days=1),
+                                 time(21, 30), tzinfo=timezone.utc)
+    assert parsedate_to_datetime(item.findtext('pubDate')) < published
+
+
+@pytest.mark.parametrize('content', ['', '{"run_date": "2026-12-20"', '{"run_date": "2026-13-01"}'])
+def test_unreadable_report_writes_no_site(tmp_path, content):
+    path = tmp_path / 'report.json'
+    path.write_text(content)
+    with pytest.raises(ValueError):
+        publish(path, tmp_path / 'site')
+    assert not (tmp_path / 'site').exists()
+
+
+def test_feed_of_zero_editions_has_no_items():
+    assert ET.fromstring(build_feed([], 'https://example.org/news')).findall('./channel/item') == []
