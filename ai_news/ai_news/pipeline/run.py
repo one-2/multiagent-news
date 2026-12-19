@@ -411,6 +411,16 @@ async def _run_stages(
         logger.exception("Tips step failed; continuing the run")
         note_anomaly("pipeline", "the tips step failed — forwarded tips were not processed today")
 
+    # Forwarded newsletters are normal unscored candidates, not maintainer tips.
+    try:
+        async with session.begin_nested():
+            from ai_news.pipeline.newsletter_forwards import process_newsletter_forwards
+            await process_newsletter_forwards(session, provider)
+        await _maybe_commit()
+    except Exception:
+        logger.exception("Newsletter forwarding step failed; leaving mail pending")
+        note_anomaly("pipeline", "forwarded newsletters were not processed today")
+
     run_state.stage("scoring")
     kept = await score_new_items(session, provider)
     await _maybe_commit()

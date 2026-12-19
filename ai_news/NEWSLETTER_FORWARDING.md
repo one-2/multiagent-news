@@ -1,0 +1,9 @@
+# Forwarded newsletters via Mailgun
+
+Status: application code only. A mailbox/address, domain, deployed service, and Mailgun route have not been provisioned or tested.
+
+1. Choose a domain or subdomain controlled by the maintainer and create/verify a Mailgun account and receiving domain. Mailgun provides the exact DNS records. Changing MX records on a domain that already receives mail can interrupt it, so choose a dedicated subdomain and review the existing DNS first.
+2. Deploy the app and its database migration to an appropriately protected environment. Configure the existing Mailgun webhook signing key and `NEWSLETTER_FORWARD_SENDERS` with the actual verified envelope and From addresses. Keep keys in the deployment's secret store.
+3. In Mailgun configure a dedicated receiving address and a route that POSTs to the deployed HTTPS `/webhooks/newsletter-forwards` endpoint. Configure DNS according to Mailgun. The endpoint checks signature, timestamp, both sender identities, and Mailgun SPF; it rejects unconfigured senders. Email forwarding services can rewrite the envelope or SPF, so test the real forwarding path before enabling a rule.
+4. Some mail providers send a verification code or link before activating automatic forwarding. Plan a separate safe path to retrieve that verification message: this endpoint accepts only the configured forwarder, and it does not provide a mailbox UI. Never blindly follow verification links from untrusted mail. After verification, forward one representative newsletter and check receipt and scoring in the app before adding other rules.
+5. Extracted links are normal `NEW` candidates, not maintainer picks, and are capped by `TIPS_MAX_LINKS`; at most `NEWSLETTER_FORWARD_MAX_PER_RUN` messages are processed per run. Processing uses the current tip extractor, which can make paid LLM/web-fetch calls; budget for that. Publication dates and HTML-only newsletters still need validation against real examples.

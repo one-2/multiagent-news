@@ -41,6 +41,7 @@ from server import rawfeed_routes  # noqa: F401
 from server import review_routes  # noqa: F401
 from server import sources_routes  # noqa: F401
 from server import tips_routes  # noqa: F401
+from server import newsletter_routes  # noqa: F401
 
 logging.basicConfig(
     level=logging.INFO,

@@ -1381,6 +1381,13 @@ TIPS_MAX_LINKS = max(1, int(os.getenv("TIPS_MAX_LINKS", "10")))
 TIPS_FETCH_MAX_USES = int(os.getenv("TIPS_FETCH_MAX_USES", "5"))
 
 
+# A separate allowlist for automatically forwarded subscription newsletters.
+# An empty list disables intake even if the webhook is reachable.
+NEWSLETTER_FORWARD_SENDERS = [
+    e.strip() for e in os.getenv("NEWSLETTER_FORWARD_SENDERS", "").split(",") if e.strip()
+]
+NEWSLETTER_FORWARD_MAX_PER_RUN = max(1, min(20, int(os.getenv("NEWSLETTER_FORWARD_MAX_PER_RUN", "5"))))
+
 # --- Author thank-you notes (see ai_news/pipeline/author_notes.py) -----------
 # After the digest ships, draft a short templated "your article was featured
 # today" email to the individual authors of the edition's stories — IF a

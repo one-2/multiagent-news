@@ -845,6 +845,22 @@ class TipSubmission(UUIDMixin, Base):
     result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
+class ForwardedNewsletter(UUIDMixin, Base):
+    """Authenticated newsletter forward awaiting normal editorial scoring."""
+    __tablename__ = "forwarded_newsletters"
+    __table_args__ = (
+        Index("ix_forwarded_newsletters_consumed_at", "consumed_at"),
+        {"schema": DB_SCHEMA},
+    )
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    sender: Mapped[str] = mapped_column(String(320), nullable=False)
+    subject: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
 class ReviewComment(UUIDMixin, Base):
     """A maintainer's natural-language reply on one of the two review channels.
 
