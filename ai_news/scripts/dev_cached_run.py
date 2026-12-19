@@ -74,12 +74,14 @@ async def replay(args, keys, snapshots, specs, database_url):
     from ai_news.anomalies import stub_assembled
     from datetime import date
     from ai_news.pipeline.run import run_daily
-    from ai_news.sources import html, rss
+    from ai_news.sources import hackernews, hf_papers, html, rss
     from ai_news.sources.seed import ensure_sources_seeded
 
     adapter_counts = {}
     original_rss_fetch = rss.RSSAdapter.fetch_new
     original_html_fetch = html.HTMLAdapter.fetch_new
+    original_hn_fetch = hackernews.HackerNewsAdapter.fetch_new
+    original_hf_fetch = hf_papers.HFPapersAdapter.fetch_new
 
     async def measured_fetch(original, adapter, source, since):
         items = await original(adapter, source, since)
@@ -95,7 +97,18 @@ async def replay(args, keys, snapshots, specs, database_url):
     async def measured_html(adapter, source, since):
         return await measured_fetch(original_html_fetch, adapter, source, since)
 
+    async def measured_hn(adapter, source, since):
+        return await measured_fetch(original_hn_fetch, adapter, source, since)
+
+    async def measured_hf(adapter, source, since):
+        return await measured_fetch(original_hf_fetch, adapter, source, since)
+
     responses = {source_url(specs[key]): snapshots[key] for key in keys}
+
+    async def cached_hn_get(url, **kwargs):
+        if 'hackernews' not in snapshots:
+            raise RuntimeError("No Hacker News snapshot")
+        return httpx.Response(200, content=snapshots['hackernews'], request=httpx.Request("GET", url))
 
     async def cached_get(url, **kwargs):
         if url not in responses:
@@ -157,6 +170,10 @@ async def replay(args, keys, snapshots, specs, database_url):
             html, "get_with_retry", cached_get
         ), patch.object(rss.RSSAdapter, "fetch_new", measured_rss), patch.object(
             html.HTMLAdapter, "fetch_new", measured_html
+        ), patch.object(hackernews, "get_with_retry", cached_hn_get), patch.object(
+            hackernews.HackerNewsAdapter, "fetch_new", measured_hn
+        ), patch.object(hf_papers, "get_with_retry", cached_get), patch.object(
+            hf_papers.HFPapersAdapter, "fetch_new", measured_hf
         ):
             async with session_scope() as session:
                 summary = await run_daily(session, provider=provider, dry_run=True)
@@ -188,7 +205,7 @@ async def replay(args, keys, snapshots, specs, database_url):
                         for key in keys
                     },
                     "selected_items": [
-                        {"source": key, "source_name": specs.get(key, {}).get("publication_name") or specs.get(key, {}).get("name", ""),
+                        {"source": key, "source_name": item.source_label or specs.get(key, {}).get("publication_name") or specs.get(key, {}).get("name", ""),
                          "publication_type": specs.get(key, {}).get("publication_type", ""),
                          "title": item.title, "url": item.url,
                          "published_at": item.published_at.isoformat() if item.published_at else None,

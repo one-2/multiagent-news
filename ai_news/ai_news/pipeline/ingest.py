@@ -11,9 +11,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_news import config
@@ -39,6 +41,20 @@ _MAX_SOURCE_LABEL_LEN = Item.__table__.c.source_label.type.length
 _MAX_EXTERNAL_ID_LEN = Item.__table__.c.external_id.type.length
 _MAX_URL_LEN = Item.__table__.c.url.type.length
 _MAX_CURSOR_KEY_LEN = SourceCursor.__table__.c.last_item_key.type.length
+
+
+def _canonical_arxiv_url(url: str) -> str:
+    """Unify arXiv abs links across schemes and paper versions for dedup."""
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return url
+    if (parsed.hostname or '').lower() not in {'arxiv.org', 'www.arxiv.org', 'export.arxiv.org'}:
+        return url
+    match = re.fullmatch(r'/abs/(\d{4}\.\d{4,5})(?:v\d+)?/?', parsed.path)
+    if not match:
+        return url
+    return f'https://arxiv.org/abs/{match.group(1)}'
 
 
 def _utcnow() -> datetime:
@@ -164,7 +180,7 @@ async def ingest(session: AsyncSession) -> list[Item]:
     for _, items in fetched:
         for ri in items:
             if ri.url:
-                ri.url = strip_tracking_params(ri.url)
+                ri.url = _canonical_arxiv_url(strip_tracking_params(ri.url))
     all_urls = {ri.url for _, items in fetched for ri in items if ri.url}
     existing_by_url: dict[str, Item] = {}
     if all_urls:
@@ -174,6 +190,25 @@ async def ingest(session: AsyncSession) -> list[Item]:
                 await session.execute(select(Item).where(Item.url.in_(all_urls)))
             ).scalars()
         }
+
+    # Historical rows may have stored an arXiv version or an alternate scheme.
+    # Query bounded prefixes for just the paper IDs fetched in this run, then
+    # compare the fully normalized identity (so adjacent IDs cannot collide).
+    arxiv_urls = {u for u in all_urls if u.startswith('https://arxiv.org/abs/')}
+    if arxiv_urls:
+        predicates = []
+        for url in arxiv_urls:
+            paper_id = url.rsplit('/', 1)[-1]
+            for host in ('arxiv.org', 'www.arxiv.org', 'export.arxiv.org'):
+                for scheme in ('http', 'https'):
+                    predicates.append(Item.url.like(f'{scheme}://{host}/abs/{paper_id}%'))
+        # SQLite and other databases limit expressions per query.
+        for start in range(0, len(predicates), 400):
+            matches = (await session.execute(select(Item).where(or_(*predicates[start:start + 400])))).scalars()
+            for item in matches:
+                canonical = _canonical_arxiv_url(item.url)
+                if canonical in arxiv_urls:
+                    existing_by_url.setdefault(canonical, item)
 
     new_items: list[Item] = []
     seen_this_run: dict[str, Item] = {}

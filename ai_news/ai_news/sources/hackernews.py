@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode, urlparse
@@ -67,6 +68,14 @@ _USER_AGENT = (
     "Chrome/124.0 Safari/537.36 ai_news/0.1 (+https://news.integuide.com)"
 )
 _FETCH_TIMEOUT = 20.0
+# Cheap prefilter for the narrowly scoped Pages edition. The model still judges
+# relevance; this only prevents unrelated front-page news consuming its budget.
+_PAGES_TERMS = re.compile(
+    r"\b(?:agents?|agentic|multi[ -]?agent|swarms?|collective intelligence|"
+    r"coordination|cooperation|cooperative|negotiation|mechanism design|"
+    r"game theory|autonomous robots?|robot fleets?)\b", re.IGNORECASE,
+)
+
 _MAX_SUMMARY = 600
 _HN_ITEM_URL = "https://news.ycombinator.com/item?id={id}"
 
@@ -282,6 +291,8 @@ class HackerNewsAdapter(SourceAdapter):
             # cursor and the shared helper keep this robust), then keep the
             # highest-voted up to the cap — the bound that keeps a busy day in check.
             items = filter_since(items, window_start)
+            if (source.config or {}).get("multiagent_prefilter"):
+                items = [it for it in items if _PAGES_TERMS.search(f"{it.title} {it.summary or ''}")]
             items.sort(key=lambda it: it.raw.get("points", 0), reverse=True)
             if cursor is None or window_start == cursor:
                 return items[:max_items]

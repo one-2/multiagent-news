@@ -26,7 +26,7 @@ def make_fetch_report(specs, snapshots, failures, all_sources):
             info['bytes'] = len(snapshots[key])
         sources[key] = info
     omitted = [{'key': s['key'], 'name': s['name'], 'type': str(s['type']),
-                'reason': 'not included in RSS/HTML Pages run'}
+                'reason': 'not included in Pages source run'}
                for s in all_sources if s['key'] not in specs]
     return {'generated_at': datetime.now(timezone.utc).isoformat(), 'sources': sources,
             'not_attempted': omitted, 'summary': {'attempted': len(specs),

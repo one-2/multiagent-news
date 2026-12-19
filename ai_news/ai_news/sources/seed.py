@@ -168,7 +168,16 @@ SEED_SOURCES: list[dict] = [
      "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=75"}},
     {"key": "hackernews", "name": "Hacker News", "type": SourceType.HACKERNEWS,
-     "url": "https://news.ycombinator.com/", "category": CATEGORY_FORUMS},
+     "url": "https://news.ycombinator.com/", "category": CATEGORY_FORUMS,
+     "config": {"min_points": 100, "max_items": 20, "multiagent_prefilter": True}},
+    {"key": "hf_papers", "name": "Hugging Face Daily Papers", "type": "hf_papers",
+     "url": "https://huggingface.co/api/daily_papers", "category": CATEGORY_FORUMS},
+    {"key": "qwen_blog", "name": "Qwen Blog", "type": SourceType.RSS,
+     "url": "https://qwenlm.github.io/blog/", "category": CATEGORY_LABS,
+     "config": {"feed_url": "https://qwenlm.github.io/blog/index.xml"}},
+    {"key": "nvidia_developer", "name": "NVIDIA Developer Blog", "type": SourceType.RSS,
+     "url": "https://developer.nvidia.com/blog/", "category": CATEGORY_LABS,
+     "config": {"feed_url": "https://developer.nvidia.com/blog/feed/"}},
 
     # --- Newsletters, Substacks & media -------------------------------------
     {"key": "aivillage_blog", "name": "AI Village", "type": SourceType.RSS,
@@ -311,9 +320,9 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
 # Scouts and link aggregators use the neutral fallback because their outputs can
 # originate from many different kinds of publication.
 _SOURCE_PUBLICATION_TYPES = {
-    "preprint": {"arxiv_ma", "arxiv_multiagent"},
+    "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers"},
     "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel"},
-    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "simonwillison", "thezvi"},
+    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
     "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
     "podcast": {"dwarkesh"},
 }
@@ -341,7 +350,7 @@ RETIRED_SOURCE_KEYS: set[str] = {
     "aisi_uk", "aisi_uk_blog", "aisi_us_caisi", "aisi_japan", "aisi_singapore",
     "aisi_eu", "aisi_canada", "aisi_korea", "aisi_france",
     "ostp", "nist_ai", "fedreg_ai", "bis", "govuk_ai", "australia_ai",
-    "frontier_policy", "oecdai", "cerebras", "nvidia_blog", "nvidia_developer",
+    "frontier_policy", "oecdai", "cerebras", "nvidia_blog",
     # Paid web scouts removed when the publication switched to multi-agent
     # coverage. Existing databases still have their enabled source rows.
     "arcadiaimpact", "artificialanalysis", "china_labs", "farai",
@@ -354,7 +363,7 @@ RETIRED_SOURCE_KEYS: set[str] = {
     "cohere", "concordia", "cset", "darioamodei", "deepmind_institute",
     "defenses_in_depth", "digichina", "eighty_k_podcast", "eleuther", "epoch_latest",
     "fli", "fri", "generalist", "good_ancestors", "goodfire", "goodfire_research",
-    "googleai", "guidelight", "harmony", "hf_papers", "huggingface", "iaps",
+    "googleai", "guidelight", "harmony", "huggingface", "iaps",
     "interconnects", "lesswrong", "lesswrong_quicktakes", "lyptus", "merics", "miri",
     "mistral", "oneusefulthing", "openai_alignment", "openai_misalignment_reports",
     "palisade", "periodic", "reka", "samaltman", "sampura", "semianalysis",

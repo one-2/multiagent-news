@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch current RSS/HTML sources and assemble a dry-run edition for Pages."""
+"""Fetch current source snapshots and assemble a dry-run edition for Pages."""
 import argparse
 import asyncio
 import json
@@ -8,6 +8,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from datetime import datetime, timedelta, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -28,6 +29,31 @@ from dev_cached_run import replay, source_url  # noqa: E402
 from pages_diagnostics import make_fetch_report, add_selection_report  # noqa: E402
 
 
+def pages_specs():
+    return {s['key']: s for s in SEED_SOURCES
+            if str(s['type']) in ('rss', 'html', 'hackernews', 'hf_papers')}
+
+
+def snapshot_url(spec):
+    if str(spec['type']) != 'hackernews':
+        return source_url(spec)
+    from ai_news.sources.hackernews import HackerNewsAdapter
+    adapter = HackerNewsAdapter()
+    points, cap = adapter._bounds(SimpleNamespace(config=spec.get('config') or {}))
+    return adapter._search_url(points, datetime.now(timezone.utc) - timedelta(days=3),
+                               min(1000, max(cap * 4, 100)))
+
+
+def validate_snapshot(spec, content):
+    if str(spec['type']) == 'hf_papers':
+        if not isinstance(json.loads(content), list):
+            raise ValueError('invalid Daily Papers response')
+    if str(spec['type']) == 'hackernews':
+        payload = json.loads(content)
+        if not isinstance(payload, dict) or not isinstance(payload.get('hits'), list):
+            raise ValueError('invalid Hacker News response')
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -36,7 +62,7 @@ async def main():
     args = parser.parse_args()
     if not os.getenv('ANTHROPIC_API_KEY'):
         raise SystemExit('ANTHROPIC_API_KEY is required; no edition generated')
-    specs = {s['key']: s for s in SEED_SOURCES if str(s['type']) in ('rss', 'html')}
+    specs = pages_specs()
     snapshots, failures = {}, {}
     sem = asyncio.Semaphore(5)
 
@@ -44,8 +70,9 @@ async def main():
         async with sem:
             try:
                 response = await asyncio.wait_for(get_with_retry(
-                    source_url(specs[key]), timeout=15.0,
+                    snapshot_url(specs[key]), timeout=15.0,
                     user_agent='multiagent-news-pages/1.0'), timeout=40.0)
+                validate_snapshot(specs[key], response.content)
                 snapshots[key] = response.content
             except Exception as exc:
                 response = getattr(exc, 'response', None)
@@ -56,8 +83,9 @@ async def main():
     keys = [k for k in specs if k in snapshots]
     diagnostic = make_fetch_report(specs, snapshots, failures, SEED_SOURCES)
     args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
-    print(f'Fetched {len(keys)}/{len(specs)} RSS/HTML sources; failed: {sorted(failures)}', file=sys.stderr)
-    if len(keys) < len(specs) // 2 or not ({'arxiv_ma', 'arxiv_multiagent'} & set(keys)):
+    print(f'Fetched {len(keys)}/{len(specs)} sources; failed: {sorted(failures)}', file=sys.stderr)
+    baseline = {k for k, s in specs.items() if str(s['type']) in ('rss', 'html')}
+    if len(baseline & set(keys)) < len(baseline) // 2 or not ({'arxiv_ma', 'arxiv_multiagent'} & set(keys)):
         diagnostic['publish_status'] = 'blocked_insufficient_source_coverage'
         args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit('Too many sources unavailable; preserving the existing edition')
