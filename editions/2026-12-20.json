@@ -1,0 +1,42 @@
+{
+  "run_date": "2026-12-20",
+  "subject": "Digest: Catan bargaining from self-play, LLM allocation fairness audit",
+  "selected_items": [
+    {
+      "title": "Learning to Bargain Through an Allocation-Sensitive Value Bridge",
+      "url": "https://arxiv.org/abs/2612.29219",
+      "blurb": "Researchers trained agents to bargain inside a four-player game of Settlers of Catan, where trades matter only through their later effect on winning. That makes the reward for any single trade sparse and noisy. Their fix is a learned \"value bridge\": a signal that scores the agent's position right after a negotiation, with no scripted behaviour or negotiation demonstrations. In two independently seeded self-play league runs, agents with the bridge won more often against common opponents, reached agreement more often and relied more on player-to-player trades. Without it, the bargaining component did no better than a random bargainer. The abstract gives no win rates or opponent details, and the results come from one board game and two runs. The authors read the outcome as economically recognisable bargaining emerging from self-play.",
+      "source": "arxiv_ma",
+      "source_name": "arXiv (cs.MA · cs.GT)",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "FAIR-ALLOC: A Trajectory-Level Audit of Fairness in Feedback-Driven LLM Multi-Agent Allocation Systems",
+      "url": "https://arxiv.org/abs/2612.28372",
+      "blurb": "FAIR-ALLOC audits how LLM multi-agent systems behave when they allocate resources and revise decisions after stakeholder feedback. It tests 5 LLM backbones across 4 agent architectures with different moral profiles, in two allocation games. It tracks whole trajectories, not just final outcomes. Feedback did not make allocations uniformly fairer. Acceptance by stakeholders tracked contribution-based allocation (rewarding recipients by what they contributed) but not equal splits. The share going to different recipients shifted by 4 to 16 points while total transfer stayed nearly constant, so endpoint metrics would miss it. Neither architecture nor assigned moral profile guaranteed the same behaviour across backbones, and prompted priorities were not always acted on or retained. These are simulated games, and the abstract does not name the backbones.",
+      "source": "arxiv_ma",
+      "source_name": "arXiv (cs.MA · cs.GT)",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "Playing the Long Game: Adversarial Self-Play for Multi-Turn Safety",
+      "url": "https://arxiv.org/abs/2612.23707",
+      "blurb": "PARRY trains a language model's safety against multi-turn jailbreaks, where an attacker splits a harmful goal across several adaptive turns. An attacker and a defender, both derived from the same model, are co-trained with multi-agent reinforcement learning in multi-turn games. In the default variant, the attacker is a low-rank adapter on the defender's current weights. Its gradients therefore cannot change the defender, though it keeps pace with it. Against X-Teaming, an adaptive multi-turn attack framework, the authors report attack success down 31 to 47 percentage points on Qwen3-8B, Qwen3.5-9B and Qwen3.8-27B, with general capability and benign answer rate preserved. The adversaries here are two roles of one model, not independent agents. Results are self-reported, on mid-size open models and one attack framework. The abstract gives no absolute attack rates.",
+      "source": "hf_papers",
+      "source_name": "arXiv",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "EMCoP: Efficient Multi-Task Cooperative Perception",
+      "url": "https://arxiv.org/abs/2612.29142",
+      "blurb": "EMCoP addresses bandwidth in cooperative driving, where connected vehicles share sensor information to see around each other. Existing methods choose what to send separately for each task, such as detection or segmentation, even though the tasks often carry overlapping information. EMCoP trains one reinforcement-learning policy to decide how much each task should share, judging the choice by its effect on the planned path. It also skips resending when recently received information is still enough. On V2X-Sim, a simulated cooperative-driving dataset, communication fell by up to 73% compared with every agent broadcasting everything, while keeping path errors and collisions low. The abstract does not give the number of vehicles or the path-error and collision figures. This is simulation only, with no real-vehicle deployment reported.",
+      "source": "hf_papers",
+      "source_name": "arXiv",
+      "publication_type": "preprint",
+      "venue": ""
+    }
+  ]
+}
