@@ -59,7 +59,7 @@ async def replay(args, keys, snapshots, specs, database_url):
     from ai_news.anomalies import stub_assembled
     from datetime import date
     from ai_news.pipeline.run import run_daily
-    from ai_news.sources import hackernews, hf_papers, html, rss
+    from ai_news.sources import github_releases, hackernews, hf_papers, html, rss
     from ai_news.sources.seed import ensure_sources_seeded
 
     adapter_counts = {}
@@ -67,6 +67,7 @@ async def replay(args, keys, snapshots, specs, database_url):
     original_html_fetch = html.HTMLAdapter.fetch_new
     original_hn_fetch = hackernews.HackerNewsAdapter.fetch_new
     original_hf_fetch = hf_papers.HFPapersAdapter.fetch_new
+    original_releases_fetch = github_releases.GitHubReleasesAdapter.fetch_new
 
     async def measured_fetch(original, adapter, source, since):
         items = await original(adapter, source, since)
@@ -87,6 +88,9 @@ async def replay(args, keys, snapshots, specs, database_url):
 
     async def measured_hf(adapter, source, since):
         return await measured_fetch(original_hf_fetch, adapter, source, since)
+
+    async def measured_releases(adapter, source, since):
+        return await measured_fetch(original_releases_fetch, adapter, source, since)
 
     responses = {source_url(specs[key]): snapshots[key] for key in keys}
 
@@ -150,6 +154,8 @@ async def replay(args, keys, snapshots, specs, database_url):
             html.HTMLAdapter, "fetch_new", measured_html
         ), patch.object(hackernews, "get_with_retry", cached_hn_get), patch.object(
             hackernews.HackerNewsAdapter, "fetch_new", measured_hn
+        ), patch.object(github_releases, "get_with_retry", cached_get), patch.object(
+            github_releases.GitHubReleasesAdapter, "fetch_new", measured_releases
         ), patch.object(hf_papers, "get_with_retry", cached_get), patch.object(
             hf_papers.HFPapersAdapter, "fetch_new", measured_hf
         ):

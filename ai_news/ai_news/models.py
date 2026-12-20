@@ -100,6 +100,7 @@ class SourceType(enum.StrEnum):
     HACKERNEWS = "hackernews"  # Hacker News front-page stories with traction (read-only Algolia API)
     LESSWRONG_SHORTFORM = "lesswrong_shortform"  # LessWrong Quick Takes (ForumMagnum GraphQL, no key)
     HF_PAPERS = "hf_papers"  # Hugging Face Daily Papers (public JSON, linked to arXiv)
+    GITHUB_RELEASES = "github_releases"  # bounded public release metadata
     # Post-MVP adapters register their own types (slack, ...).
 
 

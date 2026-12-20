@@ -19,6 +19,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_news import config
+from ai_news.anomalies import note_anomaly
 from ai_news.models import Item, ItemStatus, Source, SourceCursor, ITEM_AUTHOR_MAX_LEN
 from ai_news.sources import get_adapter, has_adapter
 from ai_news.sources.base import (
@@ -129,6 +130,8 @@ def _record_corroboration(
 async def _fetch_source(source: Source, cursor: SourceCursor | None) -> tuple[Source, list[RawItem]]:
     if not has_adapter(source.type):
         logger.warning("No adapter for source %s (type=%s) — skipping", source.key, source.type)
+        key = re.sub(r"[^a-zA-Z0-9_.-]", "?", str(source.key))[:80]
+        note_anomaly("fetch", f"source {key} has no adapter")
         return source, []
     # No cursor yet = this source's first read: it gets a lookback window, not
     # None, so the adapter is told separately (the X cap note is about posts
@@ -144,6 +147,8 @@ async def _fetch_source(source: Source, cursor: SourceCursor | None) -> tuple[So
             items = await adapter.fetch_new(source, since)
     except Exception as exc:  # defensive: adapters already guard, but be safe
         logger.warning("Adapter error for %s: %s", source.key, exc)
+        key = re.sub(r"[^a-zA-Z0-9_.-]", "?", str(source.key))[:80]
+        note_anomaly("fetch", f"source {key} adapter failed: {type(exc).__name__}")
         items = []
     return source, items
 

@@ -32,7 +32,7 @@ from pages_diagnostics import make_fetch_report, add_selection_report  # noqa: E
 
 def pages_specs():
     return {s['key']: s for s in SEED_SOURCES
-            if str(s['type']) in ('rss', 'html', 'hackernews', 'hf_papers')}
+            if str(s['type']) in ('rss', 'html', 'hackernews', 'hf_papers', 'github_releases')}
 
 
 def snapshot_url(spec):
@@ -51,6 +51,9 @@ def validate_snapshot(spec, content):
     if str(spec['type']) == 'hf_papers':
         if not isinstance(json.loads(content), list):
             raise ValueError('invalid Daily Papers response')
+    if str(spec['type']) == 'github_releases':
+        if not isinstance(json.loads(content), list):
+            raise ValueError('invalid GitHub releases response')
     if str(spec['type']) == 'hackernews':
         payload = json.loads(content)
         if not isinstance(payload, dict) or not isinstance(payload.get('hits'), list):

@@ -422,8 +422,7 @@ async def test_score_retry_ages_out_at_candidate_window(session, fake_adapter):
 
 
 def test_parse_score_group_failure_returns_no_results():
-    """Group-level transport/parse failures yield NO results (retry), while an
-    item merely missing from a parsed group still defaults to 0 (no retry)."""
+    """Failed and omitted results stay unscored so they can be retried."""
     from ai_news.llm.provider import ClaudeProvider, ScoreInput
 
     p = ClaudeProvider.__new__(ClaudeProvider)  # parse helper needs no client
@@ -434,7 +433,7 @@ def test_parse_score_group_failure_returns_no_results():
     only_a = '[{"item_id": "a", "relevance_score": 80, "relevance_reason": "r", "categories": {}}]'
     results = {r.item_id: r for r in p._parse_score_group(group, only_a)}
     assert results["a"].relevance_score == 80
-    assert results["b"].relevance_score == 0  # model omission ≠ outage
+    assert "b" not in results
 
 
 # --- assemble ---------------------------------------------------------------

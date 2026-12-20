@@ -188,6 +188,8 @@ SEED_SOURCES: list[dict] = [
     {"key": "bytedance_deerflow", "name": "ByteDance DeerFlow releases", "type": SourceType.RSS,
      "url": "https://github.com/bytedance/deer-flow", "category": CATEGORY_LABS,
      "config": {"feed_url": "https://github.com/bytedance/deer-flow/releases.atom", "multiagent_prefilter": True}},
+    {"key": "kimi_code", "name": "Moonshot Kimi Code releases", "type": SourceType.GITHUB_RELEASES,
+     "url": "https://api.github.com/repos/MoonshotAI/kimi-code/releases?per_page=40", "category": CATEGORY_LABS},
     {"key": "qwen_blog", "name": "Qwen Blog", "type": SourceType.RSS,
      "url": "https://qwen.ai/blog", "category": CATEGORY_LABS,
      "config": {"feed_url": "https://qwen.ai/research/rss", "multiagent_prefilter": True}},
@@ -337,7 +339,7 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
 # originate from many different kinds of publication.
 _SOURCE_PUBLICATION_TYPES = {
     "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers"},
-    "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow"},
+    "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow", "kimi_code"},
     "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_recent", "nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
     "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
     "podcast": {"dwarkesh"},

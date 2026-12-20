@@ -9,10 +9,12 @@ of the pipeline still runs without network.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ai_news import config
+from ai_news.anomalies import note_anomaly
 from ai_news.sources.base import (
     RawItem,
     SourceAdapter,
@@ -67,19 +69,26 @@ class WebSearchAdapter(SourceAdapter):
             )
         except Exception as exc:  # never let search break a run
             logger.warning("web_search failed: %s", exc_text(exc))
+            key = re.sub(r"[^a-zA-Z0-9_.-]", "?", str(source.key))[:80]
+            note_anomaly("fetch", f"web scout {key} failed: {type(exc).__name__}")
             return []
 
         items: list[RawItem] = []
         for r in results:
             if not isinstance(r, dict):
                 continue
-            url = (r.get("url") or "").strip()
-            title = (r.get("title") or "").strip()
+            url = r.get("url")
+            title = r.get("title")
+            url = url.strip() if isinstance(url, str) else ""
+            title = title.strip() if isinstance(title, str) else ""
             if not url or not title:
                 continue
             published_at = r.get("published_at")
             if not isinstance(published_at, datetime):
                 published_at = None
+            source_name = r.get("source_name")
+            author = r.get("author")
+            summary = r.get("summary")
             items.append(
                 RawItem(
                     url=url,
@@ -87,9 +96,9 @@ class WebSearchAdapter(SourceAdapter):
                     source_key=source.key,
                     # The model's per-result publisher — credits the individual
                     # lab/outlet instead of this (possibly grouped) scout's name.
-                    source_label=r.get("source_name"),
-                    author=r.get("author"),
-                    summary=r.get("summary"),
+                    source_label=source_name if isinstance(source_name, str) else None,
+                    author=author if isinstance(author, str) else None,
+                    summary=summary if isinstance(summary, str) else None,
                     published_at=published_at,
                 )
             )

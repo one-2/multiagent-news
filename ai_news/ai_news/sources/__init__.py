@@ -18,6 +18,7 @@ from ai_news.sources.base import (
 
 # Import adapter modules for their registration side effects.
 from ai_news.sources import hf_papers  # noqa: F401
+from ai_news.sources import github_releases  # noqa: F401
 from ai_news.sources import hackernews  # noqa: F401
 from ai_news.sources import html  # noqa: F401
 from ai_news.sources import lesswrong_shortform  # noqa: F401
