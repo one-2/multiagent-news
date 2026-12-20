@@ -127,6 +127,20 @@ def test_parse_garbage_returns_empty():
     assert parse_search(json.dumps({"hits": "not-a-list"}), "hackernews") == []
 
 
+def test_malformed_hits_do_not_drop_valid_stories():
+    payload = json.dumps({"hits": [
+        {"objectID": "1", "title": ["invalid"], "points": 100},
+        {"objectID": "2", "title": "Agent teams", "url": {"bad": "url"},
+         "points": float("nan"), "num_comments": float("inf"), "story_text": ["bad"]},
+        {"objectID": "3", "title": "Multi-agent research", "url": "https://example.com/paper", "points": 100},
+    ]})
+    items = parse_search(payload, "hackernews")
+    assert [item.external_id for item in items] == ["hn-2", "hn-3"]
+    assert items[0].url == "https://news.ycombinator.com/item?id=2"
+    assert items[0].engagement == {"hn_points": 0, "hn_comments": 0}
+    assert items[1].url == "https://example.com/paper"
+
+
 def test_non_http_external_url_falls_back_to_thread():
     payload = json.dumps(
         {"hits": [{"objectID": "9", "title": "t", "url": "javascript:alert(1)", "points": 200}]}

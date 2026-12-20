@@ -50,21 +50,6 @@ async def load_snapshots(keys, specs, cache_dir, *, refresh):
     return snapshots
 
 
-async def score_missing_once(score, items, **kwargs):
-    """Retry omitted IDs in small batches, without duplicating returned IDs."""
-    results = await score(items, **kwargs)
-    seen = {r.item_id for r in results}
-    missing = [item for item in items if item.item_id not in seen]
-    for start in range(0, len(missing), 4):
-        batch = missing[start:start + 4]
-        allowed = {item.item_id for item in batch}
-        for result in await score(batch, **kwargs):
-            if result.item_id in allowed and result.item_id not in seen:
-                results.append(result)
-                seen.add(result.item_id)
-    return results
-
-
 async def replay(args, keys, snapshots, specs, database_url):
     from sqlalchemy import select
 
@@ -159,13 +144,6 @@ async def replay(args, keys, snapshots, specs, database_url):
             await session.commit()
 
         provider = get_provider() if args.live else StubProvider()
-        if args.live:
-            original_score = provider.score_items
-
-            async def score_with_retry(items, **kwargs):
-                return await score_missing_once(original_score, items, **kwargs)
-
-            provider.score_items = score_with_retry
         with patch.object(rss, "get_with_retry", cached_get), patch.object(
             html, "get_with_retry", cached_get
         ), patch.object(rss.RSSAdapter, "fetch_new", measured_rss), patch.object(

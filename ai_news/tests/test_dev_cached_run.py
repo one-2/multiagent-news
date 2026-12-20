@@ -1,29 +1,9 @@
-"""Offline replay contract and its bounded live-score retry."""
-import asyncio
+"""Offline replay contract."""
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-from types import SimpleNamespace
-
-from scripts.dev_cached_run import score_missing_once
-
-
-def test_score_retries_only_missing_ids_once():
-    items = [SimpleNamespace(item_id=str(i)) for i in range(7)]
-    calls = []
-
-    async def score(batch, **kwargs):
-        calls.append([item.item_id for item in batch])
-        if len(calls) == 1:
-            return [SimpleNamespace(item_id="0")]
-        return [SimpleNamespace(item_id=item.item_id) for item in batch]
-
-    results = asyncio.run(score_missing_once(score, items))
-    assert calls == [[str(i) for i in range(7)], ["1", "2", "3", "4"], ["5", "6"]]
-    assert [result.item_id for result in results] == [str(i) for i in range(7)]
-
 
 def test_offline_replay_reports_fixture_candidates(tmp_path):
     root = Path(__file__).resolve().parents[1]

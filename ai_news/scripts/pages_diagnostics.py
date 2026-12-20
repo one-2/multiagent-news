@@ -15,8 +15,9 @@ def public_url(url):
         return None
 
 
-def make_fetch_report(specs, snapshots, failures, all_sources):
+def make_fetch_report(specs, snapshots, failures, all_sources, *, warnings=None):
     sources = {}
+    warnings = warnings or {}
     for key, spec in specs.items():
         info = {'name': spec['name'], 'type': str(spec['type']), 'category': spec.get('category'),
                 'fetch': 'ok' if key in snapshots else 'failed'}
@@ -24,6 +25,8 @@ def make_fetch_report(specs, snapshots, failures, all_sources):
             info['error'] = failures[key]
         if key in snapshots:
             info['bytes'] = len(snapshots[key])
+        if key in warnings:
+            info['warnings'] = warnings[key]
         sources[key] = info
     omitted = [{'key': s['key'], 'name': s['name'], 'type': str(s['type']),
                 'reason': 'not included in Pages source run'}

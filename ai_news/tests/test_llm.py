@@ -1316,6 +1316,13 @@ def _many_inputs(n):
     ]
 
 
+def _score_range(start, stop):
+    import json
+    return json.dumps([{"item_id": str(i), "relevance_score": (80 if i == 1 else 55),
+                        "relevance_reason": ("sync" if i == 12 else "fixture")}
+                       for i in range(start, stop)])
+
+
 async def test_claude_score_batches_once_past_the_threshold():
     """The main scoring pass still batches — that's where the discount is."""
     from types import SimpleNamespace as NS
@@ -1355,9 +1362,9 @@ async def test_claude_score_batch_threshold_is_configurable(monkeypatch):
     batches.create = AsyncMock(return_value=NS(id="batch_abc"))
     batches.retrieve = AsyncMock(return_value=NS(processing_status="ended"))
     batches.results = AsyncMock(return_value=_AsyncIter([
-        _batch_entry(f"score-{i}", _SCORES_JSON) for i in range(2)
+        _batch_entry(f"score-{i}", _score_range(i * 12, min((i + 1) * 12, len(items)))) for i in range(2)
     ]))
-    prov._complete = AsyncMock(return_value=_SCORES_JSON)
+    prov._complete = AsyncMock(return_value=_score_range(0, 48))
 
     await prov.score_items(items)
     batches.create.assert_awaited_once()
@@ -1384,7 +1391,7 @@ async def test_claude_score_caller_can_refuse_the_batch_queue():
     prov.client.messages.batches.create = AsyncMock(
         side_effect=AssertionError("opted-out caller must not reach the Batch API")
     )
-    prov._complete = AsyncMock(return_value=_SCORES_JSON)
+    prov._complete = AsyncMock(return_value=_score_range(0, 48))
 
     await prov.score_items(items, use_batch=False)
 
@@ -1575,12 +1582,12 @@ async def test_claude_score_refused_batch_group_is_rescored_synchronously(
     b.create = AsyncMock(return_value=NS(id="batch_abc"))
     b.retrieve = AsyncMock(return_value=NS(processing_status="ended"))
     b.results = AsyncMock(return_value=_AsyncIter([
-        _batch_entry("score-0", _SCORES_JSON),   # group 0 scored in the batch
+        _batch_entry("score-0", _score_range(0, 12)),   # group 0 scored in the batch
         _batch_refused("score-1"),               # group 1 refused
     ]))
     # The synchronous retry (one call, for the refused group only).
     prov._complete = AsyncMock(
-        return_value='[{"item_id": "12", "relevance_score": 55, "relevance_reason": "sync"}]'
+        return_value=_score_range(12, 24)
     )
 
     with caplog.at_level(logging.WARNING, logger=provider_mod.logger.name):
@@ -1621,7 +1628,7 @@ async def test_claude_score_refused_group_that_fails_sync_too_stays_unscored(
     b.create = AsyncMock(return_value=NS(id="batch_abc"))
     b.retrieve = AsyncMock(return_value=NS(processing_status="ended"))
     b.results = AsyncMock(return_value=_AsyncIter([
-        _batch_entry("score-0", _SCORES_JSON),
+        _batch_entry("score-0", _score_range(0, 12)),
         _batch_refused("score-1"),
     ]))
     prov._complete = AsyncMock(
@@ -1661,12 +1668,12 @@ async def test_claude_score_refused_groups_over_the_cap_stay_unscored(
     b.create = AsyncMock(return_value=NS(id="batch_abc"))
     b.retrieve = AsyncMock(return_value=NS(processing_status="ended"))
     b.results = AsyncMock(return_value=_AsyncIter([
-        _batch_entry("score-0", _SCORES_JSON),
+        _batch_entry("score-0", _score_range(0, 12)),
         _batch_refused("score-1"),
         _batch_refused("score-2"),
     ]))
     prov._complete = AsyncMock(
-        return_value='[{"item_id": "12", "relevance_score": 55, "relevance_reason": "sync"}]'
+        return_value=_score_range(12, 24)
     )
 
     with caplog.at_level(logging.WARNING, logger=provider_mod.logger.name):
@@ -1705,7 +1712,7 @@ async def test_claude_score_refused_rescore_cap_zero_disables_the_retry(
     b.create = AsyncMock(return_value=NS(id="batch_abc"))
     b.retrieve = AsyncMock(return_value=NS(processing_status="ended"))
     b.results = AsyncMock(return_value=_AsyncIter([
-        _batch_entry("score-0", _SCORES_JSON),
+        _batch_entry("score-0", _score_range(0, 12)),
         _batch_refused("score-1"),
     ]))
     prov._complete = AsyncMock()

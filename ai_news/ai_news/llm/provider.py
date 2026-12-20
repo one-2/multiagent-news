@@ -5800,8 +5800,25 @@ class ClaudeProvider(LLMProvider):
             )
 
         results: list[ScoreResult] = []
+        missing: list[ScoreInput] = []
         for group, text in zip(groups, texts):
-            results.extend(self._parse_score_group(group, text))
+            parsed = self._parse_score_group(group, text)
+            results.extend(parsed)
+            # A transport failure may affect the whole provider or account: do
+            # not fan it out into extra requests. Retry malformed/partial model
+            # responses only, in smaller groups, and cap the extra spend.
+            if text is not None and text is not _BATCH_REFUSED:
+                found = {r.item_id for r in parsed}
+                missing.extend(it for it in group if it.item_id not in found)
+        retry_groups = [missing[i:i + 4] for i in range(0, len(missing), 4)][:8]
+        if retry_groups:
+            logger.warning("scoring: retrying %d incomplete items in %d bounded groups",
+                           sum(map(len, retry_groups)), len(retry_groups))
+            retry_texts = (await self._score_groups_openrouter(retry_groups)
+                           if self.scoring_openrouter_model
+                           else await self._score_groups_sync(retry_groups))
+            for group, text in zip(retry_groups, retry_texts):
+                results.extend(self._parse_score_group(group, text))
         return results
 
     @staticmethod
@@ -5820,12 +5837,8 @@ class ClaudeProvider(LLMProvider):
 
         A group-level failure (no response, or unparseable output) returns []
         — NO result for those items, so the score stage leaves them NEW and
-        retries next run. Scoring a transport failure as 0 would DROP the
-        items, and the global URL-dedup makes that permanent: a one-morning
-        API outage would silently delete the day's news. An item merely
-        *missing* from a successfully parsed group still defaults to 0 — there
-        the model did respond, and synthesizing a retry for an omission would
-        re-queue the same item every day.
+        retries next run. Missing, duplicated or invalid-scored rows likewise
+        have no verdict and must never be silently turned into a zero score.
         """
         if text is None or text is _BATCH_REFUSED:
             return []
@@ -5833,17 +5846,28 @@ class ClaudeProvider(LLMProvider):
             parsed = _score_rows(text)
             # One non-object element must not unscore the whole group (the
             # per-field tolerance below is pointless if this line still raises).
-            by_id = {str(r.get("item_id")): r for r in parsed if isinstance(r, dict)}
+            by_id = {}
+            duplicates = set()
+            for row in parsed:
+                if not isinstance(row, dict):
+                    continue
+                key = str(row.get("item_id"))
+                if key in by_id:
+                    duplicates.add(key)
+                else:
+                    by_id[key] = row
         except Exception as exc:
             logger.warning("scoring parse failed; leaving group unscored for retry: %s", exc)
             return []
         out: list[ScoreResult] = []
         for it in group:
-            r = by_id.get(it.item_id, {})
+            r = by_id.get(it.item_id)
+            if r is None or it.item_id in duplicates or "relevance_score" not in r:
+                continue
             try:
-                score = int(r.get("relevance_score", 0))
-            except (TypeError, ValueError):
-                score = 0
+                score = int(r["relevance_score"])
+            except (TypeError, ValueError, OverflowError):
+                continue
             # Every per-item field is type-tolerant on purpose: one item's
             # non-string reason or non-object categories must not raise out of
             # the whole group (which would leave ALL its items unscored).

@@ -188,7 +188,8 @@ def _summary(hit: dict, points: int, num_comments: int) -> str:
     traction line. For a link post there's no body, so just the traction —
     enough context for the scorer, which judges the headline."""
     traction = f"{points} points, {num_comments} comments on Hacker News"
-    body = strip_html(hit.get("story_text"), max_len=_MAX_SUMMARY)
+    story_text = hit.get("story_text")
+    body = strip_html(story_text if isinstance(story_text, str) else None, max_len=_MAX_SUMMARY)
     return f"{body} — {traction}" if body else traction
 
 
@@ -214,14 +215,25 @@ def parse_search(content: bytes | str, source_key: str | None = None) -> list[Ra
         if not isinstance(hit, dict):
             continue
         object_id = str(hit.get("objectID") or "").strip()
-        title = (hit.get("title") or "").strip()
+        raw_title = hit.get("title")
+        title = raw_title.strip() if isinstance(raw_title, str) else ""
         if not object_id or not title:
             continue
         points = hit.get("points")
-        points = int(points) if isinstance(points, (int, float)) else 0
+        try:
+            points = int(points) if isinstance(points, (int, float)) else 0
+        except (ValueError, OverflowError):
+            points = 0
         num_comments = hit.get("num_comments")
-        num_comments = int(num_comments) if isinstance(num_comments, (int, float)) else 0
-        resolved_url = _resolve_url(hit.get("url") or "", object_id)
+        try:
+            num_comments = int(num_comments) if isinstance(num_comments, (int, float)) else 0
+        except (ValueError, OverflowError):
+            num_comments = 0
+        external_url = hit.get("url")
+        try:
+            resolved_url = _resolve_url(external_url if isinstance(external_url, str) else "", object_id)
+        except ValueError:
+            resolved_url = _resolve_url("", object_id)
         items.append(
             RawItem(
                 url=resolved_url,

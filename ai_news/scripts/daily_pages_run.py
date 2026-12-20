@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import feedparser
 from pathlib import Path
 from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
@@ -46,6 +47,7 @@ def snapshot_url(spec):
 
 
 def validate_snapshot(spec, content):
+    warnings = []
     if str(spec['type']) == 'hf_papers':
         if not isinstance(json.loads(content), list):
             raise ValueError('invalid Daily Papers response')
@@ -53,6 +55,21 @@ def validate_snapshot(spec, content):
         payload = json.loads(content)
         if not isinstance(payload, dict) or not isinstance(payload.get('hits'), list):
             raise ValueError('invalid Hacker News response')
+    if str(spec['type']) == 'rss':
+        parsed = feedparser.parse(content)
+        # HTTP 200 can still carry a login page, challenge page or an empty
+        # response.  Do not label that a successful feed with zero news.
+        if not parsed.get('version'):
+            raise InvalidFeedResponse('response is not a recognised RSS or Atom feed')
+        # feedparser can recover entries from malformed XML. Keep the usable
+        # snapshot but make that partial coverage visible to operators.
+        if parsed.get('bozo'):
+            warnings.append('malformed_feed_recovered')
+    return warnings
+
+
+class InvalidFeedResponse(ValueError):
+    """Successful HTTP response did not contain a recognizable feed."""
 
 
 async def main():
@@ -64,7 +81,7 @@ async def main():
     if not os.getenv('ANTHROPIC_API_KEY'):
         raise SystemExit('ANTHROPIC_API_KEY is required; no edition generated')
     specs = pages_specs()
-    snapshots, failures = {}, {}
+    snapshots, failures, warnings = {}, {}, {}
     sem = asyncio.Semaphore(5)
 
     async def fetch(key):
@@ -73,7 +90,9 @@ async def main():
                 response = await asyncio.wait_for(get_with_retry(
                     snapshot_url(specs[key]), timeout=15.0,
                     user_agent='multiagent-news-pages/1.0'), timeout=40.0)
-                validate_snapshot(specs[key], response.content)
+                source_warnings = validate_snapshot(specs[key], response.content)
+                if source_warnings:
+                    warnings[key] = source_warnings
                 snapshots[key] = response.content
             except Exception as exc:
                 response = getattr(exc, 'response', None)
@@ -82,7 +101,7 @@ async def main():
 
     await asyncio.gather(*(fetch(k) for k in specs))
     keys = [k for k in specs if k in snapshots]
-    diagnostic = make_fetch_report(specs, snapshots, failures, SEED_SOURCES)
+    diagnostic = make_fetch_report(specs, snapshots, failures, SEED_SOURCES, warnings=warnings)
     args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     print(f'Fetched {len(keys)}/{len(specs)} sources; failed: {sorted(failures)}', file=sys.stderr)
     baseline = {k for k, s in specs.items() if str(s['type']) in ('rss', 'html')}
