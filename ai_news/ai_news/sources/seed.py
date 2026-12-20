@@ -170,14 +170,26 @@ SEED_SOURCES: list[dict] = [
     {"key": "hackernews", "name": "Hacker News", "type": SourceType.HACKERNEWS,
      "url": "https://news.ycombinator.com/", "category": CATEGORY_FORUMS,
      "config": {"min_points": 100, "max_items": 20, "multiagent_prefilter": True}},
+    {"key": "apollo", "name": "Apollo Research", "type": SourceType.HTML,
+     "url": "https://www.apolloresearch.ai/research", "category": CATEGORY_LABS,
+     "config": {"index_format": "apollo", "limit": 40}},
+    {"key": "palisade", "name": "Palisade Research", "type": SourceType.HTML,
+     "url": "https://palisaderesearch.org/blog", "category": CATEGORY_LABS,
+     "config": {"index_format": "palisade", "limit": 40}},
+    {"key": "transluce", "name": "Transluce Research", "type": SourceType.HTML,
+     "url": "https://transluce.org/research", "category": CATEGORY_LABS,
+     "config": {"index_format": "transluce", "limit": 40}},
     {"key": "hf_papers", "name": "Hugging Face Daily Papers", "type": SourceType.HF_PAPERS,
      "url": "https://huggingface.co/api/daily_papers", "category": CATEGORY_FORUMS},
+    {"key": "bytedance_deerflow", "name": "ByteDance DeerFlow releases", "type": SourceType.RSS,
+     "url": "https://github.com/bytedance/deer-flow", "category": CATEGORY_LABS,
+     "config": {"feed_url": "https://github.com/bytedance/deer-flow/releases.atom", "multiagent_prefilter": True}},
     {"key": "qwen_blog", "name": "Qwen Blog", "type": SourceType.RSS,
-     "url": "https://qwenlm.github.io/blog/", "category": CATEGORY_LABS,
-     "config": {"feed_url": "https://qwenlm.github.io/blog/index.xml"}},
+     "url": "https://qwen.ai/blog", "category": CATEGORY_LABS,
+     "config": {"feed_url": "https://qwen.ai/research/rss", "multiagent_prefilter": True}},
     {"key": "nvidia_developer", "name": "NVIDIA Developer Blog", "type": SourceType.RSS,
      "url": "https://developer.nvidia.com/blog/", "category": CATEGORY_LABS,
-     "config": {"feed_url": "https://developer.nvidia.com/blog/feed/"}},
+     "config": {"feed_url": "https://developer.nvidia.com/blog/feed/", "multiagent_prefilter": True}},
 
     # --- Newsletters, Substacks & media -------------------------------------
     {"key": "aivillage_blog", "name": "AI Village", "type": SourceType.RSS,
@@ -321,7 +333,7 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
 # originate from many different kinds of publication.
 _SOURCE_PUBLICATION_TYPES = {
     "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers"},
-    "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel"},
+    "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow"},
     "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
     "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
     "podcast": {"dwarkesh"},
@@ -359,16 +371,16 @@ RETIRED_SOURCE_KEYS: set[str] = {
     # Explicit keys preserve operator-created sources with other keys.
     "ai21", "aipolicybulletin", "alignmentforum", "amazon_nova",
     "anthropic_alignment", "anthropic_institute", "anthropic_news", "anthropic_safeguards",
-    "apollo", "arena", "arxiv", "benjamintodd", "cais", "chinatalk", "cnas",
+    "arena", "arxiv", "benjamintodd", "cais", "chinatalk", "cnas",
     "cohere", "concordia", "cset", "darioamodei", "deepmind_institute",
     "defenses_in_depth", "digichina", "eighty_k_podcast", "eleuther", "epoch_latest",
     "fli", "fri", "generalist", "good_ancestors", "goodfire", "goodfire_research",
     "googleai", "guidelight", "harmony", "huggingface", "iaps",
     "interconnects", "lesswrong", "lesswrong_quicktakes", "lyptus", "merics", "miri",
     "mistral", "oneusefulthing", "openai_alignment", "openai_misalignment_reports",
-    "palisade", "periodic", "reka", "samaltman", "sampura", "semianalysis",
+    "periodic", "reka", "samaltman", "sampura", "semianalysis",
     "sentinel", "sequent", "simply_thought", "stanfordhai", "techpolicypress",
-    "the_substrate", "timaeus", "transformer_circuits", "transluce",
+    "the_substrate", "timaeus", "transformer_circuits",
 }
 
 

@@ -275,12 +275,18 @@ class HackerNewsAdapter(SourceAdapter):
         }
         return f"{config.HACKERNEWS_API_BASE}/search_by_date?{urlencode(params)}"
 
+    def _hits_per_page(self, source: "Source", max_items: int) -> int:
+        # Filtering reduces the pool substantially; inspect a wider bounded page
+        # before applying the candidate cap, rather than only the newest 100.
+        multiplier = 20 if (source.config or {}).get("multiagent_prefilter") else 4
+        return min(1000, max(max_items * multiplier, 100))
+
     async def fetch_new(self, source: "Source", since: datetime | None) -> list[RawItem]:
         min_points, max_items = self._bounds(source)
         # Fetch comfortably more than the cap so the top-by-points cut is taken
         # from the whole window, not just the newest page (Algolia returns
         # newest-first); capped at the API's 1000-hit ceiling.
-        hits_per_page = min(1000, max(max_items * 4, 100))
+        hits_per_page = self._hits_per_page(source, max_items)
         cursor = to_utc(since)
         window_start = _window_start(cursor)
         url = self._search_url(min_points, window_start, hits_per_page)

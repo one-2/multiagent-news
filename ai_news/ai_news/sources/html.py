@@ -475,15 +475,25 @@ class HTMLAdapter(SourceAdapter):
                 index_url, timeout=_FETCH_TIMEOUT, user_agent=_USER_AGENT
             )
             content = resp.text  # honor the declared charset, not blind UTF-8
-            items = await asyncio.to_thread(
-                parse_index,
-                content,
-                base_url=index_url,
-                link_pattern=cfg.get("link_pattern"),
-                allow_hosts=cfg.get("allow_hosts"),
-                source_key=source.key,
-                limit=limit,
-            )
+            if cfg.get("index_format") == "transluce":
+                from ai_news.sources.transluce_index import parse_transluce
+                items = await asyncio.to_thread(parse_transluce, content, source_key=source.key, limit=limit)
+            elif cfg.get("index_format") == "apollo":
+                from ai_news.sources.apollo_index import parse_apollo
+                items = await asyncio.to_thread(parse_apollo, content, source_key=source.key, limit=limit)
+            elif cfg.get("index_format") == "palisade":
+                from ai_news.sources.palisade_index import parse_palisade
+                items = await asyncio.to_thread(parse_palisade, content, source_key=source.key, limit=limit)
+            else:
+                items = await asyncio.to_thread(
+                    parse_index,
+                    content,
+                    base_url=index_url,
+                    link_pattern=cfg.get("link_pattern"),
+                    allow_hosts=cfg.get("allow_hosts"),
+                    source_key=source.key,
+                    limit=limit,
+                )
             # Opt-in and capped: only sources whose index omits article dates.
             try:
                 article_limit = max(0, min(int(cfg.get("article_metadata_limit", 0)), 12))

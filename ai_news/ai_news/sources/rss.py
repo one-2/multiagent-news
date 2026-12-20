@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from datetime import datetime, timezone
 from html import unescape
 from time import struct_time
@@ -40,6 +41,12 @@ _USER_AGENT = (
 )
 _FETCH_TIMEOUT = 20.0
 _MAX_ENTRIES = 60  # safety cap per feed per run
+# Cheap source opt-in triage only. The editorial model decides whether an
+# agent story actually involves interacting agents, and rejects generic ones.
+_MULTIAGENT_TERMS = re.compile(
+    r"\b(?:agents?|agentic|multi[ -]?agent|swarms?|collective intelligence|"
+    r"coordina\w*|cooperat\w*|negotiat\w*|game theory|robot fleets?)\b", re.I
+)
 
 
 def _to_utc(parsed: struct_time | None) -> datetime | None:
@@ -114,7 +121,11 @@ class RSSAdapter(SourceAdapter):
                 feed_url, timeout=_FETCH_TIMEOUT, user_agent=_USER_AGENT
             )
             items = await asyncio.to_thread(parse_feed, resp.content, source.key)
-            return filter_since(items, since)
+            items = filter_since(items, since)
+            if (source.config or {}).get("multiagent_prefilter"):
+                items = [item for item in items if _MULTIAGENT_TERMS.search(
+                    f"{item.title} {item.summary or ''}")]
+            return items
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("RSS fetch failed for %s (%s): %s", source.key, feed_url, exc_text(exc))
             return []

@@ -75,7 +75,7 @@ def test_nvidia_feed_retains_publication_details():
 def test_qwen_is_a_separate_dated_publication():
     from ai_news.sources.rss import parse_feed
     spec = pages_specs()['qwen_blog']
-    assert spec['config']['feed_url'] == 'https://qwenlm.github.io/blog/index.xml'
+    assert spec['config']['feed_url'] == 'https://qwen.ai/research/rss'
     feed = b'''<rss version="2.0"><channel><title>Qwen</title><item>
       <title>Agent coordination</title><link>https://qwenlm.github.io/blog/agents/</link>
       <pubDate>Tue, 23 Sep 2025 04:00:00 +0800</pubDate><description>Research</description>
@@ -83,3 +83,32 @@ def test_qwen_is_a_separate_dated_publication():
     item, = parse_feed(feed, 'qwen_blog')
     assert item.source_key == 'qwen_blog'
     assert item.published_at.isoformat() == '2025-09-22T20:00:00+00:00'
+
+
+def test_nvidia_prefilter_removes_generic_gpu_articles(monkeypatch):
+    from ai_news.sources import rss
+    feed = b'''<rss version="2.0"><channel><title>NVIDIA</title>
+    <item><title>Fast GPU kernels</title><link>https://developer.nvidia.com/blog/gpu/</link><description>Hardware math</description></item>
+    <item><title>Coordinating agent teams</title><link>https://developer.nvidia.com/blog/agents/</link><description>Working together</description></item>
+    </channel></rss>'''
+    async def fake_get(*args, **kwargs):
+        return SimpleNamespace(content=feed)
+    monkeypatch.setattr(rss, 'get_with_retry', fake_get)
+    source = SimpleNamespace(key='nvidia_developer', url='https://developer.nvidia.com/blog/',
+                             config={'feed_url': 'https://developer.nvidia.com/blog/feed/', 'multiagent_prefilter': True})
+    items = asyncio.run(rss.RSSAdapter().fetch_new(source, None))
+    assert [item.title for item in items] == ['Coordinating agent teams']
+
+
+def test_bytedance_release_feed_is_separate_and_dated():
+    from ai_news.sources.rss import parse_feed
+    spec = pages_specs()['bytedance_deerflow']
+    assert spec['config']['feed_url'] == 'https://github.com/bytedance/deer-flow/releases.atom'
+    feed = b'''<feed xmlns="http://www.w3.org/2005/Atom"><title>DeerFlow releases</title>
+    <entry><id>tag:github.com,2008:Release/2</id><title>DeerFlow 2.0</title>
+    <link href="https://github.com/bytedance/deer-flow/releases/tag/v2.0"/>
+    <updated>2026-06-25T16:23:22Z</updated><content>Orchestrates sub-agents</content></entry></feed>'''
+    item, = parse_feed(feed, 'bytedance_deerflow')
+    assert item.source_key == 'bytedance_deerflow'
+    assert item.url.endswith('/releases/tag/v2.0')
+    assert item.published_at.isoformat() == '2026-06-25T16:23:22+00:00'

@@ -188,8 +188,11 @@ def test_seed_list_integrity():
         elif t == str(SourceType.HTML):
             assert spec.get("url"), spec["key"]
             # every html row scopes what counts as a post — and compiles
-            assert cfg.get("link_pattern"), spec["key"]
-            re.compile(cfg["link_pattern"])
+            if cfg.get("index_format"):
+                assert cfg["index_format"] in {"apollo", "palisade", "transluce"}, spec["key"]
+            else:
+                assert cfg.get("link_pattern"), spec["key"]
+                re.compile(cfg["link_pattern"])
         elif t == str(SourceType.WEB_SEARCH) and spec["key"] != "web_search":
             # every scoped search says what it's looking for, with a bounded
             # per-run search budget (the general scout keeps the full default)

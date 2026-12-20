@@ -905,7 +905,7 @@ async def test_get_with_retry_passes_query_params_only_when_given(monkeypatch):
 def test_legacy_sources_are_retired():
     from ai_news.sources.seed import RETIRED_SOURCE_KEYS, SEED_SOURCES
 
-    retired = {"good_ancestors", "transluce", "generalist", "cerebras",
+    retired = {"good_ancestors", "generalist", "cerebras",
                "guidelight", "aisi_us_caisi", "aisi_eu", "transformer_circuits",
                "benjamintodd", "lawfare", "chinatalk", "australia_ai"}
     assert retired <= RETIRED_SOURCE_KEYS

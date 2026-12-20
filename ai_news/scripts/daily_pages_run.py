@@ -39,9 +39,10 @@ def snapshot_url(spec):
         return source_url(spec)
     from ai_news.sources.hackernews import HackerNewsAdapter
     adapter = HackerNewsAdapter()
-    points, cap = adapter._bounds(SimpleNamespace(config=spec.get('config') or {}))
+    source = SimpleNamespace(config=spec.get('config') or {})
+    points, cap = adapter._bounds(source)
     return adapter._search_url(points, datetime.now(timezone.utc) - timedelta(days=3),
-                               min(1000, max(cap * 4, 100)))
+                               adapter._hits_per_page(source, cap))
 
 
 def validate_snapshot(spec, content):
