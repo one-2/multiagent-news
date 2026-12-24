@@ -1,3 +1,25 @@
+# Multi-Agent News
+
+This repository makes a daily news digest on multi-agent AI. The editions are shown at
+https://multiagentbay.org/news.html and are published as static pages (with an RSS feed) on the
+`gh-pages` branch.
+
+It is an adapted copy of [Integuide/ai-news](https://github.com/Integuide/ai-news) by
+[Integuide](https://integuide.com), used under the MIT licence (see `LICENSE`). Integuide did not write,
+check or endorse our editions.
+
+What we changed:
+- Sources: a new list of sources on multi-agent AI (labs, research feeds, arXiv, blogs, web-search scouts), and the original list retired.
+- Editorial lens: selection aims at agents that interact (swarms, agent societies, markets, agent security).
+- Settings: the Vibes, Check-ins, ICYMI and Releases sections are off; the editor does no extra research.
+- Publishing: a GitHub Actions workflow runs the pipeline each day at 21:30 UTC (08:30 GMT+11) and writes static editions and `feed.xml` to `gh-pages`. The workflow runs the code on the `dev` branch.
+- Tests: a CI workflow runs the test suite on pull requests to `dev` and `main`.
+- Dev tools: a cached three-source run (`ai_news/scripts/dev_cached_run.py`) and a source-connectivity check.
+
+The text below is the README of the original project. Sentences that no longer apply are corrected.
+
+---
+
 # Integuide AI News
 
 The code behind [Integuide AI News](https://news.integuide.com): "A daily email
@@ -11,11 +33,9 @@ preview by email and can reply in plain English with changes before it goes
 out. A small web service runs the signup, the archive, an RSS feed, a podcast
 of each edition and a read-only MCP server.
 
-This repository is a one-way copy of the code that runs the live site. It is
-updated from a private repository after each production deploy, as one commit
-per update.
-
-Made by [Integuide](https://integuide.com).
+The original project is made by [Integuide](https://integuide.com). This repository
+holds our adapted copy. We do not run the signup, the email or the podcast
+of the original site.
 
 ## Run the tests
 
@@ -56,9 +76,8 @@ markets, X, the podcast, reader comments) are switched by settings.
 
 ## Contributing
 
-Issues are welcome. Pull requests can't be merged here,
-because this copy is overwritten on each update; a fix we take is made in the
-private repository and arrives with the next update.
+Issues and pull requests are welcome here. For the original project, use
+[Integuide/ai-news](https://github.com/Integuide/ai-news).
 
 ## Licence
 
