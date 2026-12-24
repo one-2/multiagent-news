@@ -1,0 +1,51 @@
+{
+  "run_date": "2026-12-24",
+  "subject": "Digest: Coding-agent swarm study, delegation raises prompt-injection risk",
+  "selected_items": [
+    {
+      "title": "Decentralized Agent Swarms: How Do Agents Communicate and Coordinate?",
+      "url": "https://arxiv.org/abs/2612.31265",
+      "blurb": "A study of decentralised swarms of up to eight coding agents finds that more parallel activity does not by itself produce progress. The authors varied how agents communicate, whether they share a workspace, and how work is merged. They used two frontier and two open-weight models, five benchmarks and two agent harnesses. Agents checked peers' work in fewer than 9% of tasks. They produced competing file versions in up to 77% of tasks but built on the winning version in at most 21%. Organisation mattered more than chat: limiting frontier swarms to pull-request communication cost under 3% on average, a shared workspace raised scores by up to 2x, and explicit ownership and stopping rules cut token use by over 33% with performance preserved. Eight workers lifted Qwen3.8-27B by 32% on NL2RepoBench but GLM-5.3-Flash by 19%; the authors suggest stronger workers leave less for peers. This is a preprint, and the abstract gives no absolute scores.",
+      "source": "hf_papers",
+      "source_name": "arXiv",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "FinMAS: Evaluating Indirect Prompt Injection in Financial Multi-Agent Systems",
+      "url": "https://arxiv.org/abs/2612.35728",
+      "blurb": "FinMAS is a benchmark of 57 finance tasks, across five areas of finance, that tests indirect prompt injection when agents work as a team. In indirect prompt injection, an attacker hides an instruction in data an agent reads. Here some agents read untrusted data while a more privileged agent acts. Each task runs as a single agent and in three team layouts, and an attack counts only if the simulated environment's state changes. The authors split success into reach (does the injected instruction arrive at the privileged agent) and obedience (does that agent act on it). Delegation lowers reach but raises obedience, because a relayed instruction looks like a trusted colleague's request. On Claude Sonnet 4, attack success rose from 36% as a single agent to 73% in teams. The obedience rise held for two of three vendors' models; the third already obeyed as a single agent. Ported defences reduced attacks but did not eliminate them. Results come from the authors' own simulated benchmark.",
+      "source": "arxiv_ma",
+      "source_name": "arXiv (cs.MA · cs.GT)",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "SwarmZoo: A Diagnostic Benchmark for Multi-Agent HPC Job Scheduling",
+      "url": "https://arxiv.org/abs/2612.36191",
+      "blurb": "SwarmZoo is a set of nine simulated environments, built on PettingZoo (a standard multi-agent reinforcement learning interface), in which several dispatcher agents assign jobs to computing clusters. Each environment adds one mechanism, such as simultaneous dispatch, shared clusters, failures, partial visibility or self-interested job owners, so a gain can be traced to its cause. Identical deterministic dispatchers can lose to random choice because they keep claiming the same job, on synthetic workloads and on three replayed real cluster traces. Conflict arbitration accounts for most of a decentralised protocol's gain on four shared clusters at moderate load. On all seven multi-agent workloads, two PPO variants land within about 0.6 time ticks of random choice, and five times the training did not help on two workloads. Three locally served LLMs, used zero-shot, did worse than random on both workloads tested, at 0.2–7.6 seconds per tick. It is a simulation benchmark from the authors, and the LLMs are not named in the abstract.",
+      "source": "arxiv_multiagent",
+      "source_name": "arXiv multi-agent research",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "InsightLeak: Shared Reasoning Traces Reveal Private Tasks in Multi-Agent Federation",
+      "url": "https://arxiv.org/abs/2612.36803",
+      "blurb": "InsightLeak studies a setup called Federation over Text, where a server distills agents' reasoning traces into a shared library other agents can learn from. The authors show the shared traces can reveal the private tasks behind them. Across six agent models and three domains, low verbatim overlap coexisted with substantial exposure. On Qwen3-32B, simple keyword retrieval (BM25) linked 46.7% of uploads to their source among 280 candidate tasks, though only 0.32% of 4-grams overlapped. A few source-specific constants and rare words drove the matching. A client-side filter that strips them before upload sharply cut direct matching. However, an informed attacker holding a candidate catalogue, the model family and the client prompts could still identify up to 77.8% of filtered uploads by comparing them with its own solutions. Grouping uploads lowered per-record attribution but left group exposure, and a support gate stopped isolated injections but not collusion. These are controlled experiments, with a deliberately well-informed attacker.",
+      "source": "arxiv_multiagent",
+      "source_name": "arXiv multi-agent research",
+      "publication_type": "preprint",
+      "venue": ""
+    },
+    {
+      "title": "Co-Optimizing Compute and Network for Fast KV Cache Migration Across LLM Agents",
+      "url": "https://arxiv.org/abs/2612.34363",
+      "blurb": "Two preprints target a cost in multi-agent LLM pipelines: when one agent's long output becomes another's input, the receiver normally re-reads (prefills) all of it. Handoff moves the sender's stored attention state (its KV cache) instead. It co-schedules sender compute, network transfer and receiver compute, choosing per layer between reusing, projecting or recomputing. On 16 A100 GPUs across nine model pairs (0.5B to 70B parameters), at 100 Gbps it cut time to first token by up to 80.7% against the best prior migration methods, losing at most 2.1 points of task score across 21 cases. A separate paper, AttuneKV, covers agents sharing one model. At 12,288 incoming tokens it reports a 2.92x time-to-first-token speedup over dense prefill and half the handoff memory, with accuracy drops of at most 3.56 points. Both are self-reported results on the authors' own setups, and neither is tested in a live multi-agent deployment.",
+      "source": "arxiv_ma",
+      "source_name": "arXiv (cs.MA · cs.GT)",
+      "publication_type": "preprint",
+      "venue": ""
+    }
+  ]
+}
