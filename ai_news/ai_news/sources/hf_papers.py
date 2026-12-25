@@ -8,7 +8,7 @@ from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, source_
 
 logger = logging.getLogger(__name__)
 _ID = re.compile(r'^\d{4}\.\d{4,5}(?:v\d+)?$')
-_TERMS = re.compile(r'\b(?:multi[ -]?agent|multiple agents|agent teams?|agent coordination|swarms?|cooperat\w*|coordina\w*|game theory|negotiat\w*|robot fleets?)\b', re.I)
+_TERMS = re.compile(r'\b(?:multi[ -]?agent|multiple agents|agent teams?|agent coordination|swarms?|cooperat\w*|coordinat(?:ion|ing|ed)|game theory|negotiat\w*|robot fleets?)\b', re.I)
 
 
 def _date(value):
