@@ -78,6 +78,13 @@ SEED_SOURCES: list[dict] = [
     {"key": "open_spiel", "name": "Google DeepMind OpenSpiel releases", "type": SourceType.RSS,
      "url": "https://github.com/google-deepmind/open_spiel", "category": CATEGORY_ORGS,
      "config": {"feed_url": "https://github.com/google-deepmind/open_spiel/releases.atom", "same_publication_as": "deepmind"}},
+    # The lab's own feed is empty; its page links dated news on actu.epfl.ch.
+    {"key": "epfl_lis", "name": "EPFL Laboratory of Intelligent Systems", "type": SourceType.HTML,
+     "url": "https://www.epfl.ch/labs/lis/", "category": CATEGORY_ORGS,
+     "config": {"link_pattern": r"^/news/[\w-]+/?$", "allow_hosts": ["actu.epfl.ch"], "limit": 10}},
+    {"key": "aaai", "name": "AAAI", "type": SourceType.RSS,
+     "url": "https://aaai.org/", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://aaai.org/feed/", "multiagent_prefilter": True}},
     {"key": "swarmchase", "name": "swarmcha.se", "type": SourceType.HTML,
      "url": "https://swarmcha.se/", "category": CATEGORY_ORGS,
      "config": {"link_pattern": r"^/posts/[\w-]+/?$", "limit": 10}},
@@ -140,6 +147,11 @@ SEED_SOURCES: list[dict] = [
     {"key": "arxiv_ma", "name": "arXiv (cs.MA · cs.GT)", "type": SourceType.RSS,
      "url": "https://arxiv.org/list/cs.MA/recent", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://export.arxiv.org/api/query?search_query=cat%3Acs.MA%20OR%20cat%3Acs.GT&start=0&max_results=60&sortBy=submittedDate&sortOrder=descending"}},
+    # Filtered to large-scale multi-agent papers (scripts/eval_las_papers.py).
+    {"key": "las_new_papers", "name": "arXiv papers kept by las-new-papers", "type": SourceType.LAS_PAPERS,
+     "url": "https://raw.githubusercontent.com/Gigascale-Labs/las-new-papers/main/data/",
+     "category": CATEGORY_FORUMS,
+     "config": {"same_publication_as": "arxiv_ma", "large_scale_only": True}},
     {"key": "arxiv_multiagent", "name": "arXiv multi-agent research", "type": SourceType.RSS,
      "url": "https://arxiv.org/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://export.arxiv.org/api/query?search_query=all%3Amulti-agent&start=0&max_results=60&sortBy=submittedDate&sortOrder=descending", "same_publication_as": "arxiv_ma"}},
@@ -167,6 +179,11 @@ SEED_SOURCES: list[dict] = [
     {"key": "lesswrong_top", "name": "LessWrong (posts past 75 karma)",
      "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=75"}},
+    # A feed holds 10 posts. At karma 0 that is hours; at karma 30 it is over a day.
+    {"key": "lesswrong_30", "name": "LessWrong (posts past 30 karma)",
+     "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
+     "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=30",
+                "multiagent_prefilter": True, "same_publication_as": "lesswrong_top"}},
     {"key": "lesswrong_recent", "name": "LessWrong (recent posts)",
      "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=0",
@@ -338,9 +355,9 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
 # Scouts and link aggregators use the neutral fallback because their outputs can
 # originate from many different kinds of publication.
 _SOURCE_PUBLICATION_TYPES = {
-    "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers"},
+    "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers", "las_new_papers"},
     "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow", "kimi_code"},
-    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_recent", "nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
+    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_30", "lesswrong_recent","nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
     "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
     "podcast": {"dwarkesh"},
 }

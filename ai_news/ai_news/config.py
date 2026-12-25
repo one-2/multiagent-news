@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 from datetime import date, datetime, timezone
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
@@ -153,6 +154,10 @@ APP_BASE_URL = os.getenv("APP_BASE_URL", f"http://localhost:{API_PORT}").rstrip(
 # test suite, which passes a sqlite:// URL explicitly. May be None until the env
 # is configured.
 DATABASE_URL = os.getenv("DATABASE_URL")
+
+# LLM usage records wait here until their database row commits (llm.outbox).
+LLM_USAGE_OUTBOX_DIR = os.getenv("LLM_USAGE_OUTBOX_DIR") or str(
+    Path(__file__).resolve().parents[1] / ".usage_outbox")
 
 # Postgres schema that owns all ai_news tables. Kept isolated from the shared
 # package's ``shared`` schema. On SQLite this is translated away (see db.py).
@@ -1160,6 +1165,9 @@ ISSUE_MAX_ITEMS = max(ISSUE_MIN_ITEMS, ISSUE_MAX_ITEMS)
 ISSUE_TARGET_ITEMS = min(ISSUE_MAX_ITEMS, max(ISSUE_MIN_ITEMS, ISSUE_TARGET_ITEMS))
 # Minimum relevance score (0-100) for an item to be eligible for the shortlist.
 RELEVANCE_THRESHOLD = int(os.getenv("RELEVANCE_THRESHOLD", "40"))
+
+# Read each web-scout link before its summary counts as evidence.
+SCOUT_VERIFY_URLS = os.getenv("SCOUT_VERIFY_URLS", "true").lower() not in ("0", "false")
 # How long (from fetched_at) a scored item stays a candidate — ONE standard for
 # every pool: assembly's news candidates, the reviewer's REJECTED STORIES
 # appendix, the Quick-Take pool, maintainer picks, and the

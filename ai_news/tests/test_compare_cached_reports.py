@@ -20,3 +20,11 @@ def test_duplicate_or_missing_candidates_are_rejected():
         compare(a, {'candidates': [], 'selected_items': []})
     with pytest.raises(ValueError, match='must be a list'):
         compare({}, {'candidates': [], 'selected_items': []})
+
+
+def test_manifests_show_whether_inputs_are_the_same():
+    base = {'candidates': [], 'selected_items': []}
+    a = {**base, 'manifest': {'snapshots_sha256': {'x': '1'}}}
+    assert compare(a, a)['same_input_snapshots'] is True
+    assert compare(a, {**base, 'manifest': {'snapshots_sha256': {'x': '2'}}})['same_input_snapshots'] is False
+    assert compare(a, base)['same_input_snapshots'] is None
