@@ -47,33 +47,39 @@ _MULTIAGENT_TERMS = re.compile(
     r"\b(?:agents?|agentic|multi[ -]?agent|swarms?|collective intelligence|"
     r"coordina\w*|cooperat\w*|negotiat\w*|game theory|robot fleets?)\b", re.I
 )
-# "strict" asks for a sign of more than one agent: multi-agent, large-scale or
-# hybrid (humans with agent groups). A bare "agent" or "coordination" is not enough.
+# "strict" asks for agents that interact, or a large agent population. A bare
+# "agent", a count of separate agents and one person with one agent do not pass.
 _INTERACTION_TERMS = re.compile(
     r"""\b(?:
-      (?:multi|many)[ -]?(?:agents?|robots?) | multiple\ (?:[\w-]+\ )?agents | sub[ -]?agents?
-    | swarms? | collective\ intelligence | marl | agent[ -]to[ -]agent
-    | collu(?:de[sd]?|ding|sion)
-    | (?:agent|robot)[ -](?:teams?|fleets?|societ\w+|econom\w+|markets?|networks?|
+      (?:multi|many)[ -]?(?:agent(?:s|ic)?|robots?) | inter[ -]?agent | agent[ -]agent
+    | multiple\ (?:[\w-]+\ )?agents | sub[ -]?agents? | swarms? | collective\ intelligence | marl
+    | agent[ -]to[ -]agent | collu(?:de[sd]?|ding|sion)
+    # Groups of agents. Not "human-agent teams": that can be one person, one agent.
+    | (?<!human-)(?<!user-)(?<!human\ )(?<!user\ )(?<!human-ai\ )
+        (?:agent|robot)[ -](?:teams?|fleets?|societ\w+|econom\w+|market(?:place)?s?|networks?|
         populations?|collectives?|ecosystems?|orchestration)
-    # Not "human-agent interaction": that is one person with one agent.
-    | (?<!human[ -])(?<!human-ai\ )agent[ -](?:interactions?|coordination|collaboration|
-        cooperation|negotiations?|communication)
+    # Activities between agents. Not after "<word>-" (user-agent, developer-agent).
+    | (?<!\w-)(?<!human\ )(?<!user\ )(?<!human-ai\ )(?<!offline\ )
+        agent[ -](?:coordination|collaboration|cooperation|negotiations?|communication)
+    | (?:coordination|collaboration|cooperation|communication|negotiation|competition|
+        interaction|trust|influence|conflict|hand-?off|debate|protocol)s?\ (?:between|among)\ 
+        (?:[\w-]+\ ){0,2}(?:agents|robots)
     | (?:teams?|fleets?|societ(?:y|ies)|populations?|networks?|collectives?|ecosystems?|
-        groups?)\ of\ (?:humans\ and\ )?(?:[\w-]+\ ){0,2}?(?:agents|robots)
+        market(?:place)?s?|groups?)\ of\ (?:humans\ and\ )?(?:[\w-]+\ ){0,2}?(?:agents|robots)
+    | social\ networks?\ (?:of|for)\ (?:[\w-]+\ )?agents
+    # Large scale: in words, or 100 and more (a year is not a count).
     | (?:hundreds|thousands|millions|dozens)\ of\ (?:[\w-]+\ ){0,2}?(?:agents|robots)
-    # A count of 2 or more, but not a version number such as "3.5 agents".
-    | (?:two|three|four|five|(?<![\w.-])(?:[2-9]|\d{2,}|\d{1,3}(?:,\d{3})+)[km]?)[ ]
-        (?:[\w-]+\ )?agents
-    | (?:parallel|many|several|interacting|cooperating|collaborating|competing|negotiating|
-        coordinating|orchestrating|orchestrates?)\ (?:[\w-]+\ )?agents
-    | agents\ (?:that\ )?(?:collaborat|cooperat|coordinat|negotiat|compet|collud)\w*
-    | (?:between|among|across)\ (?:[\w-]+\ )?agents
-    | human[ -](?:agent|ai)\ (?:teams?|teaming|collectives?|societ\w+|groups?)
+    | (?<![\w.,-])(?!(?:19|20)\d\d\ )(?:\d{3,}|\d{1,3}(?:,\d{3})+|\d+[km])\ (?:[\w-]+\ )?agents
+    | (?:interacting|cooperating|collaborating|competing|negotiating|coordinating|orchestrating|
+        orchestrates?|parallel)\ (?:[\w-]+\ ){0,2}agents
+    | agents\ (?:(?:that|who|can|to)\ )?(?:collaborat\w*|cooperat\w*|coordinat\w*|negotiat\w*|
+        compet(?:e[sd]?|ing)|collud\w*)
+    | agents\ (?:(?:that|are|can)\ )?(?:talk|speak|communicat|interact|work|help|trad|deal)\w*
+        \ (?:to\ |with\ )?(?:each\ other|one\ another|together|other\ agents)
     | humans\ and\ (?:[\w-]+\ )?agents\ (?:collaborat|cooperat|coordinat|negotiat|interact|work)\w*
-    | (?:hybrid|mixed)\ (?:human[ -](?:agent|ai)|agent)\ (?:systems?|teams?|populations?|societ\w+)
     )\b""", re.I | re.X
 )
+_DASHES = re.compile("[\u2010-\u2015\u2212]")
 
 
 def apply_prefilter(items: list, config: dict | None) -> list:
@@ -82,7 +88,8 @@ def apply_prefilter(items: list, config: dict | None) -> list:
     if not mode:
         return items
     terms = _INTERACTION_TERMS if mode == "strict" else _MULTIAGENT_TERMS
-    return [item for item in items if terms.search(f"{item.title} {item.summary or ''}")]
+    return [item for item in items
+            if terms.search(_DASHES.sub("-", f"{item.title} {item.summary or ''}"))]
 
 
 def _to_utc(parsed: struct_time | None) -> datetime | None:
