@@ -1,16 +1,38 @@
 """Convert authenticated forwarded-newsletter links into ordinary candidates."""
+import logging
+import re
 from datetime import datetime, timezone
 from html import unescape
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_news import config
+from ai_news.anomalies import note_anomaly
 from ai_news.models import ForwardedNewsletter, ItemStatus
 from ai_news.llm.provider import scan_tip_urls
 from ai_news.sources.base import resolve_short_urls, strip_tracking_params
 from ai_news.pipeline.itemops import get_or_create
+
+
+logger = logging.getLogger(__name__)
+
+# Account links of a subscription. A lookup of one could unsubscribe or confirm,
+# so they are never resolved and never candidates.
+_ACCOUNT_PATH = re.compile(
+    r"/(?:unsubscribe|optout|opt-out|disable_email|preferences|manage|settings)(?:/|$)", re.I)
+_ACCOUNT_TEXT = re.compile(
+    r"^(?:unsubscribe|opt out|manage (?:your )?(?:subscription|preferences)"
+    r"|(?:email |update (?:your )?)preferences|confirm (?:your )?(?:email|subscription))\b", re.I)
+
+
+def _is_account_url(url: str) -> bool:
+    try:
+        return bool(_ACCOUNT_PATH.search(urlsplit(url).path))
+    except ValueError:
+        return True
 
 
 class _NewsletterAnchors(HTMLParser):
@@ -18,21 +40,48 @@ class _NewsletterAnchors(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.links = []
         self.current = None
+        self.text = []
+        self.hidden = 0
 
     def handle_starttag(self, tag, attrs):
+        if tag.lower() in ("style", "script"):
+            self.hidden += 1
         if tag.lower() == "a":
             href = dict(attrs).get("href") or ""
             self.current = [href, ""] if href.startswith(("https://", "http://")) else None
 
     def handle_data(self, data):
+        if not self.hidden and data.strip():
+            self.text.append(" ".join(data.split()))
         if self.current is not None:
             self.current[1] += data
 
     def handle_endtag(self, tag):
+        if tag.lower() in ("style", "script") and self.hidden:
+            self.hidden -= 1
         if tag.lower() == "a" and self.current is not None:
             href, text = self.current
             self.links.append((" ".join(text.split())[:150], href[:1000]))
             self.current = None
+
+
+def _account_links(body: str) -> set[str]:
+    """Links whose anchor text says they manage the subscription."""
+    parser = _NewsletterAnchors()
+    parser.feed(body.partition("\n\n--- HTML version ---\n")[2])
+    return {url for text, url in parser.links if _ACCOUNT_TEXT.match(text)}
+
+
+def _published_at(mail: ForwardedNewsletter) -> datetime:
+    """The mail's ``Date`` header, else the arrival time; never after arrival."""
+    received = mail.received_at or datetime.now(timezone.utc)
+    if received.tzinfo is None:
+        received = received.replace(tzinfo=timezone.utc)
+    try:
+        sent = datetime.fromisoformat((mail.result or {})["sent_at"])
+        return min(sent, received).astimezone(timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return received
 
 
 def _extraction_body(body: str) -> str:
@@ -44,8 +93,11 @@ def _extraction_body(body: str) -> str:
     parser.feed(html)
     links = []
     for text, url in parser.links:
-        if text and len(links) < 30:
+        if (text and len(links) < 30 and not _is_account_url(url)
+                and not _ACCOUNT_TEXT.match(text)):
             links.append(f"{text}: {url}")
+    if not plain.strip():  # HTML-only mail: its visible text is the newsletter
+        plain = " ".join(parser.text)
     return plain[:3500] + "\n\nLINKS IN FORWARDED EMAIL:\n" + "\n".join(links)[:4000]
 
 
@@ -60,7 +112,12 @@ async def process_newsletter_forwards(session: AsyncSession, provider) -> dict:
                    for x in pending]
     # Verify the extractor's URLs against the actual message and known
     # shortener destinations; the model cannot invent a source link.
-    original_urls = {str(x.id): scan_tip_urls(x.subject, unescape(x.body))[:100] for x in pending}
+    original_urls = {}
+    for x in pending:
+        skip = _account_links(x.body)
+        original_urls[str(x.id)] = [
+            url for url in scan_tip_urls(x.subject, unescape(x.body))
+            if url not in skip and not _is_account_url(url)][:100]
     all_urls = list(dict.fromkeys(url for urls in original_urls.values() for url in urls))
     # Limit redirect lookups across all submissions in one run.
     resolved = await resolve_short_urls(all_urls[:50])
@@ -84,9 +141,17 @@ async def process_newsletter_forwards(session: AsyncSession, provider) -> dict:
                 source_name=entry.source_name, provider=provider, score=False, status=ItemStatus.NEW,
             )
             if item is not None:
+                if created:
+                    item.published_at = _published_at(mail)
                 results.append({'item_id': str(item.id), 'created': created})
                 created_count += int(created)
         mail.result = {'items': results}
         mail.consumed_at = datetime.now(timezone.utc)
+        # The subscription text is not needed again; the row stays for dedup.
+        mail.body = ""
+        if not results:
+            logger.warning("Forwarded newsletter %s gave no candidate", mail.id)
+            note_anomaly("pipeline", "a forwarded newsletter gave no candidate — "
+                         "check that the forward is complete")
     await session.flush()
     return {'submissions': len(pending), 'items': created_count}

@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy import select
 
-from ai_news import config
+from ai_news import config, db
+from ai_news.anomalies import drain_anomalies
 from ai_news.llm.provider import StubProvider
 from ai_news.models import ForwardedNewsletter, Item, ItemStatus
 from ai_news.pipeline.newsletter_forwards import process_newsletter_forwards
@@ -71,3 +72,48 @@ def test_html_anchor_links_are_available_to_extractor_with_long_plain_text():
     extracted = _extraction_body(body)
     assert len(extracted) < 8000
     assert 'Agent research: https://example.org/paper?utm_source=mail' in extracted
+
+
+async def test_html_only_forward_end_to_end(client, monkeypatch, caplog):
+    monkeypatch.setattr(config, 'MAILGUN_WEBHOOK_SIGNING_KEY', 'secret')
+    monkeypatch.setattr(config, 'NEWSLETTER_FORWARD_SENDERS', ['hunter@example.com'])
+    html = ('<style>a{}</style><p>This week</p>'
+            '<a href="https://example.org/paper?utm_source=mail">Agent research</a>'
+            '<a href="https://example.org/action/disable_email?token=x">Stop</a>'
+            '<a href="https://t.co/abc">Unsubscribe</a>')
+    payload = {**_tip_payload(), 'body-plain': '', 'body-html': html,
+               'Date': 'Tue, 01 Dec 2026 09:00:00 +1100'}
+    for _ in range(2):  # a duplicate delivery
+        assert client.post('/webhooks/newsletter-forwards', data=payload).status_code == 200
+    looked_up = []
+
+    async def resolve(urls):
+        looked_up.extend(urls)
+        return {}
+
+    monkeypatch.setattr('ai_news.pipeline.newsletter_forwards.resolve_short_urls', resolve)
+    async with db.session_scope() as session:
+        result = await process_newsletter_forwards(session, StubProvider())
+        (item,) = (await session.execute(select(Item))).scalars().all()
+        (mail,) = (await session.execute(select(ForwardedNewsletter))).scalars().all()
+        assert result == {'submissions': 1, 'items': 1}
+        assert item.url == 'https://example.org/paper'
+        assert item.published_at.replace(tzinfo=None).isoformat() == '2026-11-30T22:00:00'
+        assert mail.body == '' and not item.maintainer_pick
+    assert looked_up == ['https://example.org/paper?utm_source=mail']
+
+
+async def test_forward_without_candidate_is_visible(session):
+    drain_anomalies()
+    session.add(ForwardedNewsletter(fingerprint='c' * 64, sender='hunter@example.com',
+                                    subject='Cut off', body='no links here'))
+    await session.flush()
+    await process_newsletter_forwards(session, StubProvider())
+    (note,) = drain_anomalies()
+    assert 'gave no candidate' in note['message']
+
+
+def test_html_only_text_reaches_the_extractor():
+    from ai_news.pipeline.newsletter_forwards import _extraction_body
+    out = _extraction_body('\n\n--- HTML version ---\n<style>p{}</style><p>Swarm  news</p>')
+    assert out.startswith('Swarm news\n')
