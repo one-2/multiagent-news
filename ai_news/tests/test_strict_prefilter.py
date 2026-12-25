@@ -12,6 +12,8 @@ KINDS = {
         'When agents collude', 'Agents that negotiate prices', 'Orchestrating agents',
         'Agent coordination at work', 'Coordination among autonomous agents',
         'Teams of coding agents', 'Two agents, one repository', 'MARL benchmarks',
+        'Fair division of chores', 'Computing Nash equilibria', 'Zero-shot coordination',
+        'What each agent knows', 'Checkpoints for agent handoffs',
     ],
     'large-scale': [
         'Drone swarms', 'Agent societies', 'A society of LLM agents', 'Agent populations',

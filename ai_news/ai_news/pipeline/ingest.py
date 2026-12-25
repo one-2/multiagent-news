@@ -25,6 +25,7 @@ from ai_news.sources import get_adapter, has_adapter
 from ai_news.sources.base import (
     RawItem, first_read_scope, strip_tracking_params, to_utc,
 )
+from ai_news.sources.rss import apply_prefilter
 from ai_news.sources.x_stats import record_x_ingest_stats
 
 logger = logging.getLogger(__name__)
@@ -232,6 +233,13 @@ async def ingest(session: AsyncSession) -> list[Item]:
             dup = existing_by_url.get(ri.url) or seen_this_run.get(ri.url)
             if dup is not None:
                 _record_corroboration(dup, source, source_by_id.get(dup.source_id))
+                continue
+            # Scope gate for every adapter. After the cursor, so a dropped item
+            # is not read (or, for X, billed) again.
+            scope = source.config or {}
+            if source.type == "x":
+                scope = {"multiagent_prefilter": "strict", **scope}
+            if not apply_prefilter([ri], scope):
                 continue
             if len(ri.url) > _MAX_URL_LEN:
                 # Truncating a URL corrupts the link (and we never store an

@@ -11,6 +11,7 @@ from ai_news.models import ForwardedNewsletter, ItemStatus
 from ai_news.llm.provider import scan_tip_urls
 from ai_news.sources.base import resolve_short_urls, strip_tracking_params
 from ai_news.pipeline.itemops import get_or_create
+from ai_news.sources.rss import apply_prefilter
 
 
 class _NewsletterAnchors(HTMLParser):
@@ -78,6 +79,8 @@ async def process_newsletter_forwards(session: AsyncSession, provider) -> dict:
         }
         for entry in by_id.get(str(mail.id), [])[:config.TIPS_MAX_LINKS]:
             if strip_tracking_params(entry.url) not in allowed_urls:
+                continue
+            if not apply_prefilter([entry], {'multiagent_prefilter': 'strict'}):
                 continue
             item, created = await get_or_create(
                 session, url=entry.url, title=entry.title, summary=entry.summary,

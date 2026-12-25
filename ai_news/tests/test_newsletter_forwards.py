@@ -35,7 +35,7 @@ def test_forward_fails_closed_for_bad_sender_spf_and_signature(client, tmp_path,
 
 async def test_forward_creates_normally_scored_candidate_once(session):
     row = ForwardedNewsletter(fingerprint='a' * 64, sender='hunter@example.com',
-                              subject='Newsletter', body='https://example.com/agent-research')
+                              subject='Newsletter', body='https://example.com/multi-agent-research')
     session.add(row)
     await session.flush()
     result = await process_newsletter_forwards(session, StubProvider())

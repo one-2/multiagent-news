@@ -66,14 +66,47 @@ _INTERACTION_TERMS = re.compile(
     | (?:two|three|four|five|(?<![\w.-])(?:[2-9]|\d{2,}|\d{1,3}(?:,\d{3})+)[km]?)[ ]
         (?:[\w-]+\ )?agents
     | (?:parallel|many|several|interacting|cooperating|collaborating|competing|negotiating|
-        coordinating|orchestrating|orchestrates?)\ (?:[\w-]+\ )?agents
+        coordinating|orchestrating|orchestrates?)\ (?:[\w-]+\ ){0,2}agents
     | agents\ (?:that\ )?(?:collaborat|cooperat|coordinat|negotiat|compet|collud)\w*
     | (?:between|among|across)\ (?:[\w-]+\ )?agents
+    | agents\ (?:(?:that|are|can)\ )?(?:talk|speak|communicat|interact|work|help|trad|deal)\w*
+        \ (?:to\ |with\ )?(?:each\ other|one\ another|together|other\ agents)
     | human[ -](?:agent|ai)\ (?:teams?|teaming|collectives?|societ\w+|groups?)
     | humans\ and\ (?:[\w-]+\ )?agents\ (?:collaborat|cooperat|coordinat|negotiat|interact|work)\w*
     | (?:hybrid|mixed)\ (?:human[ -](?:agent|ai)|agent)\ (?:systems?|teams?|populations?|societ\w+)
+    | cooperative\ ai | agent-based\ (?:model\w*|simulation\w*) | generative\ agents
+    | game[ -]theor\w+ | multi[ -]?player | emergent\ communication | synthetic[ -]populations?
+    | llm\ societ\w+ | agentic\ (?:commerce|econom\w+|markets?|web) | agent\ arenas?
+    | social\ networks?\ (?:of|for)\ (?:ai\ )?agents | moltbook
+    # How papers say it: game theory, fair division, coordination with partners.
+    | (?:other|all|each|partner)\ agents? | n\ agents | agent\ hand-?offs? | zero-shot\ coordination
+    | nash\ (?:equilibri\w+|regret) | (?:market|mixed|correlated)\ equilibri\w+
+    | markov\ (?:[\w$α-]+\ )?games? | (?:zero|general)[ -]sum | fair\ division | envy-free\w*
+    | maximin\ share | bidders?
     )\b""", re.I | re.X
 )
+# Multi-agent-focused labs and groups. Their procedural news passes too.
+_LAB_NAMES = re.compile(
+    r"\b(?:cooperative ai foundation|foerster lab|flair lab|prorok lab|autonomous agents research group|"
+    r"ai village|ai digest|simile ai|artificial societies|farama|olas network|equilibria network|"
+    r"alignment of complex systems)\b", re.I
+)
+_PROCEDURAL = re.compile(
+    r"\b(?:launch\w*|announc\w*|introduc\w*|releas\w*|hiring|hires?|jobs?|vacanc\w*|intern(?:s|ships?)?|"
+    r"fellows(?:hips?)?|phd (?:positions?|students?)|postdoc\w*|openings?|applications?|apply|"
+    r"call for \w+|workshops?|conferences?|symposi\w+|seminars?|talk series|summer school|hackathons?|"
+    r"events?|meet-?ups?|competitions?|challenges?|funding|funded|grants?|raises|raised|seed round|"
+    r"series [a-e]|partner\w*|joins?|v?\d+\.\d+(?:\.\d+)?)\b", re.I
+)
+
+
+def _in_scope(item, config: dict) -> bool:
+    """Multi-agent work, or procedural news of a multi-agent-focused lab."""
+    if _INTERACTION_TERMS.search(f"{item.title} {item.summary or ''}"):
+        return True
+    if not (config.get("multiagent_lab") or _LAB_NAMES.search(item.title)):
+        return False
+    return bool(config.get("release_feed") or _PROCEDURAL.search(item.title))
 
 
 def apply_prefilter(items: list, config: dict | None) -> list:
@@ -81,8 +114,9 @@ def apply_prefilter(items: list, config: dict | None) -> list:
     mode = (config or {}).get("multiagent_prefilter")
     if not mode:
         return items
-    terms = _INTERACTION_TERMS if mode == "strict" else _MULTIAGENT_TERMS
-    return [item for item in items if terms.search(f"{item.title} {item.summary or ''}")]
+    if mode == "strict":
+        return [item for item in items if _in_scope(item, config)]
+    return [item for item in items if _MULTIAGENT_TERMS.search(f"{item.title} {item.summary or ''}")]
 
 
 def _to_utc(parsed: struct_time | None) -> datetime | None:

@@ -346,6 +346,15 @@ _SOURCE_PUBLICATION_TYPES = {
 }
 _PUBLICATION_TYPES_BY_KEY = {key: kind for kind, keys in _SOURCE_PUBLICATION_TYPES.items() for key in keys}
 
+# Sources of a lab or group whose main subject is multi-agent work. Their
+# launches, hiring, events, funding and releases pass the scope filter.
+_MULTIAGENT_LABS = {
+    "cambridge_prorok", "ntu_agents_lab", "farama_pettingzoo", "flair_jaxmarl", "flair_oxford",
+    "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "swarmchase", "cooperative_ai",
+    "theaidigest", "aivillage_blog", "artificial_societies", "simile", "acs_research",
+    "equilibria_network", "olas_network", "epfl_lis",
+}
+
 for _spec in SEED_SOURCES:
     if str(_spec["type"]) == str(SourceType.WEB_SEARCH) or _spec["key"] == "hackernews":
         _spec["publication_type"] = "article"
@@ -359,6 +368,12 @@ for _spec in SEED_SOURCES:
         _spec["publication_name"] = "LessWrong"
     if str(_spec["type"]) == str(SourceType.WEB_SEARCH) and _spec["key"] != "web_search":
         _spec["config"].setdefault("max_uses", 12)
+    # Every source keeps only multi-agent items (ai_news.sources.rss.apply_prefilter).
+    _spec.setdefault("config", {})["multiagent_prefilter"] = "strict"
+    if _spec["key"] in _MULTIAGENT_LABS:
+        _spec["config"]["multiagent_lab"] = True
+        if _spec["publication_type"] == "software_release":
+            _spec["config"]["release_feed"] = True
 del _spec
 
 RETIRED_SOURCE_KEYS: set[str] = {
