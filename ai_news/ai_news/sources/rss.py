@@ -86,6 +86,8 @@ _INTERACTION_TERMS = re.compile(
     | nash\ (?:equilibri\w+|regret) | (?:market|mixed|correlated)\ equilibri\w+
     | markov\ (?:[\w$α-]+\ )?games? | (?:zero|general)[ -]sum | fair\ division | envy-free\w*
     | maximin\ share | bidders?
+    | coordinates?\ (?:[\w-]+\ ){0,3}(?:agents|robots)
+    | robots\ (?:(?:that|to|can)\ )?coordinat\w*
     )\b""", re.I | re.X
 )
 _DASHES = re.compile("[\u2010-\u2015\u2212]")

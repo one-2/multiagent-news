@@ -23,3 +23,9 @@ def test_coordination_between_agents_still_passes():
 
 def test_single_body_coordination_does_not_pass():
     assert _titles('Whole-Body Coordination', 'Coordinating tool calls') == []
+
+
+def test_agents_or_robots_that_coordinate_pass():
+    kept = ['GameCrafter coordinates specialist agents and tools', 'How agents coordinate',
+            'Robots that coordinate', 'A planner to coordinate many robots']
+    assert _titles(*kept) == kept
