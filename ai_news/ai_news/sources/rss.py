@@ -47,11 +47,32 @@ _MULTIAGENT_TERMS = re.compile(
     r"\b(?:agents?|agentic|multi[ -]?agent|swarms?|collective intelligence|"
     r"coordina\w*|cooperat\w*|negotiat\w*|game theory|robot fleets?)\b", re.I
 )
-# "strict" asks for a sign of more than one agent; a bare "agent" is not enough.
+# "strict" asks for a sign of more than one agent: multi-agent, large-scale or
+# hybrid (humans with agent groups). A bare "agent" or "coordination" is not enough.
 _INTERACTION_TERMS = re.compile(
-    r"\b(?:multi[ -]?agents?|multiple agents|sub[ -]?agents?|swarms?|collective intelligence|"
-    r"(?:agent|robot)[ -](?:teams?|fleets?|interactions?|societ\w+|econom\w+|markets?|networks?)|"
-    r"agent[ -]to[ -]agent|between agents|collu(?:de[sd]?|ding|sion)|coordinat(?:ion|ing))\b", re.I
+    r"""\b(?:
+      (?:multi|many)[ -]?(?:agents?|robots?) | multiple\ (?:[\w-]+\ )?agents | sub[ -]?agents?
+    | swarms? | collective\ intelligence | marl | agent[ -]to[ -]agent
+    | collu(?:de[sd]?|ding|sion)
+    | (?:agent|robot)[ -](?:teams?|fleets?|societ\w+|econom\w+|markets?|networks?|
+        populations?|collectives?|ecosystems?|orchestration)
+    # Not "human-agent interaction": that is one person with one agent.
+    | (?<!human[ -])(?<!human-ai\ )agent[ -](?:interactions?|coordination|collaboration|
+        cooperation|negotiations?|communication)
+    | (?:teams?|fleets?|societ(?:y|ies)|populations?|networks?|collectives?|ecosystems?|
+        groups?)\ of\ (?:humans\ and\ )?(?:[\w-]+\ ){0,2}?(?:agents|robots)
+    | (?:hundreds|thousands|millions|dozens)\ of\ (?:[\w-]+\ ){0,2}?(?:agents|robots)
+    # A count of 2 or more, but not a version number such as "3.5 agents".
+    | (?:two|three|four|five|(?<![\w.-])(?:[2-9]|\d{2,}|\d{1,3}(?:,\d{3})+)[km]?)[ ]
+        (?:[\w-]+\ )?agents
+    | (?:parallel|many|several|interacting|cooperating|collaborating|competing|negotiating|
+        coordinating|orchestrating|orchestrates?)\ (?:[\w-]+\ )?agents
+    | agents\ (?:that\ )?(?:collaborat|cooperat|coordinat|negotiat|compet|collud)\w*
+    | (?:between|among|across)\ (?:[\w-]+\ )?agents
+    | human[ -](?:agent|ai)\ (?:teams?|teaming|collectives?|societ\w+|groups?)
+    | humans\ and\ (?:[\w-]+\ )?agents\ (?:collaborat|cooperat|coordinat|negotiat|interact|work)\w*
+    | (?:hybrid|mixed)\ (?:human[ -](?:agent|ai)|agent)\ (?:systems?|teams?|populations?|societ\w+)
+    )\b""", re.I | re.X
 )
 
 
