@@ -12,7 +12,9 @@ KINDS = {
         'When agents collude', 'Agents that negotiate prices', 'Orchestrating agents',
         'Agent coordination at work', 'Coordination among autonomous agents',
         'Teams of coding agents', 'Two agents that negotiate', 'MARL benchmarks',
-        'AI agents talk to each other', 'Multi\u2013agent reinforcement learning', 'A multi-agentic system',
+        'AI agents talk to each other',
+        'Fair division of chores', 'Computing Nash equilibria', 'Zero-shot coordination',
+        'Checkpoints for agent handoffs', 'Cooperative agents', 'Multi\u2013agent reinforcement learning', 'A multi-agentic system',
     ],
     'large-scale': [
         'Drone swarms', 'Agent societies', 'A society of LLM agents', 'Agent populations',
@@ -35,7 +37,8 @@ KINDS = {
         'Human\u2013agent collaboration', 'User-agent interaction design',
         'Developer-agent collaboration', 'Offline agent interactions',
         'We benchmarked 12 coding agents on SWE-bench', 'Reasoning gaps across agents',
-        'Human-AI teaming', 'Human-agent teams',
+        'Human-AI teaming', 'Human-agent teams', 'Each agent has its own sandbox',
+        'Better than all agents tested before',
     ],
 }
 

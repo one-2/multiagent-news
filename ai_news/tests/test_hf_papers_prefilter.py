@@ -17,8 +17,12 @@ def test_spatial_coordinates_do_not_pass_the_prefilter():
 
 
 def test_coordination_between_agents_still_passes():
-    kept = ['Whole-Body Coordination', 'Coordinating tool calls', 'Coordinated exploration']
+    kept = ['Agent coordination at scale', 'Coordination among agents', 'Coordinating agents']
     assert _titles(*kept) == kept
+
+
+def test_single_body_coordination_does_not_pass():
+    assert _titles('Whole-Body Coordination', 'Coordinating tool calls') == []
 
 
 def test_agents_or_robots_that_coordinate_pass():

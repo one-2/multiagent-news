@@ -5,10 +5,10 @@ import re
 from datetime import datetime, timezone
 
 from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, source_adapter, to_utc
+from ai_news.sources.rss import apply_prefilter
 
 logger = logging.getLogger(__name__)
 _ID = re.compile(r'^\d{4}\.\d{4,5}(?:v\d+)?$')
-_TERMS = re.compile(r'\b(?:multi[ -]?agent|multiple agents|agent teams?|agent coordination|swarms?|cooperat\w*|coordinat(?:ion|ing|ed)|(?:agents|robots) (?:(?:that|to|can) )?coordinate|coordinates? (?:[\w-]+ ){0,3}(?:agents|robots)|game theory|negotiat\w*|robot fleets?)\b', re.I)
 
 
 def _date(value):
@@ -36,7 +36,7 @@ def parse_daily_papers(content, source_key='hf_papers', since=None):
             continue
         if since and featured <= to_utc(since):
             continue
-        if not isinstance(abstract, str) or not _TERMS.search(title + ' ' + abstract):
+        if not isinstance(abstract, str):
             continue
         paper_id = re.sub(r'v\d+$', '', paper_id)
         if paper_id in seen:
@@ -48,7 +48,7 @@ def parse_daily_papers(content, source_key='hf_papers', since=None):
                            source_key=source_key, source_label='arXiv', external_id=paper_id,
                            author=', '.join(names) or None, summary=abstract[:3500],
                            published_at=published, raw={'featured_at': featured.isoformat()}))
-    return out
+    return apply_prefilter(out, {'multiagent_prefilter': 'strict'})
 
 
 @source_adapter

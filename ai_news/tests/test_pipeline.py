@@ -1143,9 +1143,11 @@ async def test_assemble_persists_editor_found_item(session, fake_adapter):
                 items=[
                     AssembledItem(item_id=candidates[0].item_id, blurb="kept"),
                     AssembledItem(item_id=None, blurb="editor-found",
-                                  title="Major launch", url="https://example.org/major",
+                                  title="Major multi-agent launch", url="https://example.org/major",
                                   summary="s", source_name="Example"),
-                    AssembledItem(item_id=None, blurb="unsourced", title="NoUrl"),
+                    AssembledItem(item_id=None, blurb="unsourced", title="Agent swarms, NoUrl"),
+                    AssembledItem(item_id=None, blurb="single agent", title="A faster coding agent",
+                                  url="https://example.org/single", summary="s"),
                 ],
             )
 

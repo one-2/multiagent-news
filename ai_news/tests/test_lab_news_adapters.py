@@ -14,7 +14,7 @@ def _source(key):
 def test_epfl_lis_cards_keep_their_publication_date(monkeypatch):
     page = '''<a href="https://www.epfl.ch/labs/lis/publications/">Publications</a>
     <a href="https://actu.epfl.ch/news/flapping-robot" class="card">
-      <div><h3>A flapping robot</h3><time datetime="2026-07-10">10.07.26</time>
+      <div><h3>A flapping robot swarm</h3><time datetime="2026-07-10">10.07.26</time>
       <p>An aerial-aquatic vehicle.</p></div></a>'''
 
     async def get(*args, **kwargs):
@@ -23,7 +23,7 @@ def test_epfl_lis_cards_keep_their_publication_date(monkeypatch):
     monkeypatch.setattr(html, 'get_with_retry', get)
     item, = asyncio.run(html.HTMLAdapter().fetch_new(_source('epfl_lis'), None))
     assert item.url == 'https://actu.epfl.ch/news/flapping-robot'
-    assert item.title == 'A flapping robot'
+    assert item.title == 'A flapping robot swarm'
     assert item.summary == 'An aerial-aquatic vehicle.'
     assert item.published_at.date().isoformat() == '2026-07-10'
 

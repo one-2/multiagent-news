@@ -25,6 +25,7 @@ from ai_news.sources import get_adapter, has_adapter
 from ai_news.sources.base import (
     RawItem, first_read_scope, strip_tracking_params, to_utc,
 )
+from ai_news.sources.rss import is_roundup_issue, matches_scope
 from ai_news.sources.x_stats import record_x_ingest_stats
 
 logger = logging.getLogger(__name__)
@@ -254,6 +255,14 @@ async def ingest(session: AsyncSession) -> list[Item]:
             if dup is not None:
                 _record_corroboration(dup, source, source_by_id.get(dup.source_id))
                 continue
+            # Scope gate for every adapter. After the cursor, so a dropped item
+            # is not read (or, for X, billed) again.
+            scope = source.config or {}
+            if source.type == "x":
+                scope = {"multiagent_prefilter": "strict", **scope}
+            in_scope = not scope.get("multiagent_prefilter") or matches_scope(ri, scope)
+            if not in_scope and not is_roundup_issue(ri, scope):
+                continue
             if len(ri.url) > _MAX_URL_LEN:
                 # Truncating a URL corrupts the link (and we never store an
                 # item whose source can't be followed); URLs past 1000 chars
@@ -277,7 +286,8 @@ async def ingest(session: AsyncSession) -> list[Item]:
                 published_at=ri.published_at,
                 categories={},
                 engagement=_clean_engagement(ri.engagement),
-                status=ItemStatus.NEW,
+                # An out-of-scope roundup issue is stored for explode_roundups only.
+                status=ItemStatus.NEW if in_scope else ItemStatus.DROPPED,
             )
             session.add(item)
             new_items.append(item)
