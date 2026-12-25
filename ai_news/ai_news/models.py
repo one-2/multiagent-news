@@ -101,6 +101,7 @@ class SourceType(enum.StrEnum):
     LESSWRONG_SHORTFORM = "lesswrong_shortform"  # LessWrong Quick Takes (ForumMagnum GraphQL, no key)
     HF_PAPERS = "hf_papers"  # Hugging Face Daily Papers (public JSON, linked to arXiv)
     GITHUB_RELEASES = "github_releases"  # bounded public release metadata
+    LAS_PAPERS = "las_papers"  # per-paper data of Gigascale-Labs/las-new-papers
     # Post-MVP adapters register their own types (slack, ...).
 
 
