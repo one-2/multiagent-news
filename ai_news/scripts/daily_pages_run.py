@@ -9,7 +9,6 @@ import tempfile
 import feedparser
 from pathlib import Path
 from types import SimpleNamespace
-from datetime import datetime, timedelta, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -26,24 +25,13 @@ os.environ.update({
 
 from ai_news.sources.base import get_with_retry  # noqa: E402
 from ai_news.sources.seed import SEED_SOURCES  # noqa: E402
-from dev_cached_run import replay, source_url  # noqa: E402
+from dev_cached_run import replay, source_url as snapshot_url  # noqa: E402
 from pages_diagnostics import make_fetch_report, add_selection_report  # noqa: E402
 
 
 def pages_specs():
     return {s['key']: s for s in SEED_SOURCES
             if str(s['type']) in ('rss', 'html', 'hackernews', 'hf_papers', 'github_releases')}
-
-
-def snapshot_url(spec):
-    if str(spec['type']) != 'hackernews':
-        return source_url(spec)
-    from ai_news.sources.hackernews import HackerNewsAdapter
-    adapter = HackerNewsAdapter()
-    source = SimpleNamespace(config=spec.get('config') or {})
-    points, cap = adapter._bounds(source)
-    return adapter._search_url(points, datetime.now(timezone.utc) - timedelta(days=3),
-                               adapter._hits_per_page(source, cap))
 
 
 def validate_snapshot(spec, content):

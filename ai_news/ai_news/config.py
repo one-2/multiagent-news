@@ -154,6 +154,9 @@ APP_BASE_URL = os.getenv("APP_BASE_URL", f"http://localhost:{API_PORT}").rstrip(
 # is configured.
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+# Read each web-scout link before its summary counts as evidence.
+SCOUT_VERIFY_URLS = os.getenv("SCOUT_VERIFY_URLS", "true").lower() not in ("0", "false")
+
 # Postgres schema that owns all ai_news tables. Kept isolated from the shared
 # package's ``shared`` schema. On SQLite this is translated away (see db.py).
 DB_SCHEMA = "ai_news"

@@ -24,6 +24,17 @@ DEFAULT_KEYS = ("aivillage_blog", "swarmchase")
 
 def source_url(spec) -> str:
     cfg = spec.get("config") or {}
+    if str(spec.get("type")) == "hackernews":
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        from ai_news.sources.hackernews import HackerNewsAdapter
+
+        adapter = HackerNewsAdapter()
+        source = SimpleNamespace(config=cfg)
+        points, cap = adapter._bounds(source)
+        return adapter._search_url(points, datetime.now(timezone.utc) - timedelta(days=3),
+                                   adapter._hits_per_page(source, cap))
     return cfg.get("feed_url") or cfg.get("index_url") or spec["url"]
 
 
@@ -33,7 +44,8 @@ async def load_snapshots(keys, specs, cache_dir, *, refresh):
     snapshots = {}
     for key in keys:
         path = cache_dir / f"{key}.bin"
-        if refresh:
+        # A scout snapshot is recorded results; --refresh never buys a search.
+        if refresh and str(specs[key].get("type")) != "web_search":
             response = await get_with_retry(
                 source_url(specs[key]), timeout=20.0, user_agent="multiagent-news-dev/0.1"
             )
@@ -60,6 +72,11 @@ async def replay(args, keys, snapshots, specs, database_url):
     from datetime import date
     from ai_news.pipeline.run import run_daily
     from ai_news.sources import github_releases, hackernews, hf_papers, html, rss
+    from ai_news.sources.web_search import scout_checks
+    from ai_news.pipeline import itemops
+    from ai_news.pipeline.ingest import source_outcomes
+    from datetime import datetime
+    from types import SimpleNamespace
     from ai_news.sources.seed import ensure_sources_seeded
 
     adapter_counts = {}
@@ -92,7 +109,23 @@ async def replay(args, keys, snapshots, specs, database_url):
     async def measured_releases(adapter, source, since):
         return await measured_fetch(original_releases_fetch, adapter, source, since)
 
-    responses = {source_url(specs[key]): snapshots[key] for key in keys}
+    scout_keys = {key for key in keys if str(specs[key].get("type")) == "web_search"}
+    scout_rows = {key: json.loads(snapshots[key]) for key in scout_keys}
+    pages = {row["url"]: row["page_html"] for rows in scout_rows.values()
+             for row in rows if row.get("page_html")}
+    responses = {source_url(specs[key]): snapshots[key] for key in keys if key not in scout_keys}
+
+    async def cached_search(query, since, *, max_uses=None, label=None):
+        out = []
+        for row in scout_rows.get(label, []):
+            published = row.get("published_at")
+            out.append({**row, "published_at": datetime.fromisoformat(published) if published else None})
+        return out
+
+    async def cached_page(url):
+        if url not in pages:
+            raise RuntimeError("no cached page")
+        return pages[url]
 
     async def cached_hn_get(url, **kwargs):
         if 'hackernews' not in snapshots:
@@ -148,6 +181,14 @@ async def replay(args, keys, snapshots, specs, database_url):
             await session.commit()
 
         provider = get_provider() if args.live else StubProvider()
+        scout_checks.clear()
+        # Offline, the scout adapter reads the recorded results and pages.
+        scout_patches = [] if args.live or not scout_keys else [
+            patch("ai_news.llm.provider.get_provider", lambda: SimpleNamespace(search_web=cached_search)),
+            patch.object(itemops, "_fetch_page_html", cached_page),
+        ]
+        for scout_patch in scout_patches:
+            scout_patch.start()
         with patch.object(rss, "get_with_retry", cached_get), patch.object(
             html, "get_with_retry", cached_get
         ), patch.object(rss.RSSAdapter, "fetch_new", measured_rss), patch.object(
@@ -171,6 +212,8 @@ async def replay(args, keys, snapshots, specs, database_url):
                 current.sort(key=lambda pair: pair[1].position if pair[1].position is not None else 99999)
                 return {
                     **summary.as_dict(),
+                    "source_outcomes": dict(source_outcomes),
+                    "scout_checks": list(scout_checks),
                     "provider": provider.name,
                     "lookback_days": args.lookback_days,
                     "usage_records": len(usage),
@@ -205,6 +248,7 @@ async def replay(args, keys, snapshots, specs, database_url):
                     ],
                 }
     finally:
+        patch.stopall()
         await dispose_db()
 
 
@@ -241,10 +285,11 @@ async def main():
 
     from ai_news.sources.seed import SEED_SOURCES
 
-    specs = {s["key"]: s for s in SEED_SOURCES if s["type"] in ("rss", "html")}
+    specs = {s["key"]: s for s in SEED_SOURCES
+             if str(s["type"]) in ("rss", "html", "hackernews", "web_search")}
     unsupported = [key for key in keys if key not in specs]
     if unsupported:
-        parser.error("Unknown or unsupported RSS/HTML source: " + ", ".join(unsupported))
+        parser.error("Unknown or unsupported source: " + ", ".join(unsupported))
     if args.refresh:
         args.cache_dir.mkdir(parents=True, exist_ok=True)
     try:
