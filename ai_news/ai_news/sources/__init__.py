@@ -21,6 +21,7 @@ from ai_news.sources import hf_papers  # noqa: F401
 from ai_news.sources import github_releases  # noqa: F401
 from ai_news.sources import hackernews  # noqa: F401
 from ai_news.sources import html  # noqa: F401
+from ai_news.sources import las_papers  # noqa: F401
 from ai_news.sources import lesswrong_shortform  # noqa: F401
 from ai_news.sources import rss  # noqa: F401
 from ai_news.sources import web_search  # noqa: F401

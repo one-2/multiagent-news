@@ -140,6 +140,11 @@ SEED_SOURCES: list[dict] = [
     {"key": "arxiv_ma", "name": "arXiv (cs.MA · cs.GT)", "type": SourceType.RSS,
      "url": "https://arxiv.org/list/cs.MA/recent", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://export.arxiv.org/api/query?search_query=cat%3Acs.MA%20OR%20cat%3Acs.GT&start=0&max_results=60&sortBy=submittedDate&sortOrder=descending"}},
+    # Off until the large-scale filter is on (evaluation: scripts/eval_las_papers.py).
+    {"key": "las_new_papers", "name": "arXiv papers kept by las-new-papers", "type": SourceType.LAS_PAPERS,
+     "url": "https://raw.githubusercontent.com/Gigascale-Labs/las-new-papers/main/data/",
+     "category": CATEGORY_FORUMS, "enabled": False,
+     "config": {"same_publication_as": "arxiv_ma"}},
     {"key": "arxiv_multiagent", "name": "arXiv multi-agent research", "type": SourceType.RSS,
      "url": "https://arxiv.org/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://export.arxiv.org/api/query?search_query=all%3Amulti-agent&start=0&max_results=60&sortBy=submittedDate&sortOrder=descending", "same_publication_as": "arxiv_ma"}},
@@ -338,7 +343,7 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
 # Scouts and link aggregators use the neutral fallback because their outputs can
 # originate from many different kinds of publication.
 _SOURCE_PUBLICATION_TYPES = {
-    "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers"},
+    "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers", "las_new_papers"},
     "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow", "kimi_code"},
     "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_recent", "nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
     "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
