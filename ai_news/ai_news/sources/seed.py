@@ -172,6 +172,11 @@ SEED_SOURCES: list[dict] = [
     {"key": "lesswrong_top", "name": "LessWrong (posts past 75 karma)",
      "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=75"}},
+    # A feed holds 10 posts. At karma 0 that is hours; at karma 30 it is over a day.
+    {"key": "lesswrong_30", "name": "LessWrong (posts past 30 karma)",
+     "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
+     "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=30",
+                "multiagent_prefilter": True, "same_publication_as": "lesswrong_top"}},
     {"key": "lesswrong_recent", "name": "LessWrong (recent posts)",
      "type": SourceType.RSS, "url": "https://www.lesswrong.com/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://www.lesswrong.com/feed.xml?view=community-rss&karmaThreshold=0",
@@ -345,7 +350,7 @@ SOURCE_ORG_LABELS: dict[str, tuple[str, str]] = {
 _SOURCE_PUBLICATION_TYPES = {
     "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers", "las_new_papers"},
     "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow", "kimi_code"},
-    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_recent", "nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
+    "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_30", "lesswrong_recent","nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
     "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
     "podcast": {"dwarkesh"},
 }
