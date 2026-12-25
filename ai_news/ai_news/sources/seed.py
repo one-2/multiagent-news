@@ -78,6 +78,13 @@ SEED_SOURCES: list[dict] = [
     {"key": "open_spiel", "name": "Google DeepMind OpenSpiel releases", "type": SourceType.RSS,
      "url": "https://github.com/google-deepmind/open_spiel", "category": CATEGORY_ORGS,
      "config": {"feed_url": "https://github.com/google-deepmind/open_spiel/releases.atom", "same_publication_as": "deepmind"}},
+    # The lab's own feed is empty; its page links dated news on actu.epfl.ch.
+    {"key": "epfl_lis", "name": "EPFL Laboratory of Intelligent Systems", "type": SourceType.HTML,
+     "url": "https://www.epfl.ch/labs/lis/", "category": CATEGORY_ORGS,
+     "config": {"link_pattern": r"^/news/[\w-]+/?$", "allow_hosts": ["actu.epfl.ch"], "limit": 10}},
+    {"key": "aaai", "name": "AAAI", "type": SourceType.RSS,
+     "url": "https://aaai.org/", "category": CATEGORY_ORGS,
+     "config": {"feed_url": "https://aaai.org/feed/", "multiagent_prefilter": True}},
     {"key": "swarmchase", "name": "swarmcha.se", "type": SourceType.HTML,
      "url": "https://swarmcha.se/", "category": CATEGORY_ORGS,
      "config": {"link_pattern": r"^/posts/[\w-]+/?$", "limit": 10}},
