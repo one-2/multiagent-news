@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ai_news import config
 from ai_news.anomalies import note_anomaly
 from ai_news.models import ForwardedNewsletter, ItemStatus
-from ai_news.llm.provider import scan_tip_urls
+from ai_news.llm.provider import _TIP_URL_RE, scan_tip_urls
 from ai_news.sources.base import resolve_short_urls, strip_tracking_params
 from ai_news.pipeline.itemops import get_or_create
 
@@ -66,10 +66,22 @@ class _NewsletterAnchors(HTMLParser):
 
 
 def _account_links(body: str) -> set[str]:
-    """Links whose anchor text says they manage the subscription."""
+    """Account links by path, HTML anchor text or plain-text label."""
+    plain, _, html = body.partition("\n\n--- HTML version ---\n")
     parser = _NewsletterAnchors()
-    parser.feed(body.partition("\n\n--- HTML version ---\n")[2])
-    return {url for text, url in parser.links if _ACCOUNT_TEXT.match(text)}
+    parser.feed(html)
+    found = {url for text, url in parser.links if _ACCOUNT_TEXT.match(text)}
+    label = False  # the line before is an account label without its own link
+    for line in plain.splitlines():
+        if not line.strip():
+            continue
+        urls = scan_tip_urls(None, line)
+        named = bool(_ACCOUNT_TEXT.match(line.lstrip(" \t*-|[(<")))
+        if named or label:
+            found.update(urls)
+        label = named and not urls
+    found.update(url for url in scan_tip_urls(None, unescape(body)) if _is_account_url(url))
+    return found
 
 
 def _published_at(mail: ForwardedNewsletter) -> datetime:
@@ -87,18 +99,23 @@ def _published_at(mail: ForwardedNewsletter) -> datetime:
 def _extraction_body(body: str) -> str:
     """Fit readable text and linked headlines into the tip extractor's 8k cap."""
     plain, sep, html = body.partition("\n\n--- HTML version ---\n")
+    skip = _account_links(body)
+
+    def drop(match):
+        url = unescape(match[0]).rstrip(".,;:!?")
+        return "" if url in skip or _is_account_url(url) else match[0]
+
     if not sep:
-        return plain
+        return _TIP_URL_RE.sub(drop, plain)
     parser = _NewsletterAnchors()
     parser.feed(html)
     links = []
     for text, url in parser.links:
-        if (text and len(links) < 30 and not _is_account_url(url)
-                and not _ACCOUNT_TEXT.match(text)):
+        if text and len(links) < 30 and url not in skip and not _is_account_url(url):
             links.append(f"{text}: {url}")
     if not plain.strip():  # HTML-only mail: its visible text is the newsletter
         plain = " ".join(parser.text)
-    return plain[:3500] + "\n\nLINKS IN FORWARDED EMAIL:\n" + "\n".join(links)[:4000]
+    return _TIP_URL_RE.sub(drop, plain)[:3500] + "\n\nLINKS IN FORWARDED EMAIL:\n" + "\n".join(links)[:4000]
 
 
 async def process_newsletter_forwards(session: AsyncSession, provider) -> dict:

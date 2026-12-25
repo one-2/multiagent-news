@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from ai_news import config, db
 from ai_news.anomalies import drain_anomalies
-from ai_news.llm.provider import StubProvider
+from ai_news.llm.provider import StubProvider, scan_tip_urls
 from ai_news.models import ForwardedNewsletter, Item, ItemStatus
 from ai_news.pipeline.newsletter_forwards import process_newsletter_forwards
 from tests.test_tips import _tip_payload
@@ -117,3 +117,17 @@ def test_html_only_text_reaches_the_extractor():
     from ai_news.pipeline.newsletter_forwards import _extraction_body
     out = _extraction_body('\n\n--- HTML version ---\n<style>p{}</style><p>Swarm  news</p>')
     assert out.startswith('Swarm news\n')
+
+
+def test_account_links_are_removed_from_plain_text():
+    from ai_news.pipeline.newsletter_forwards import _extraction_body
+    plain = ('Paper: https://example.org/paper\n'
+             'Unsubscribe: https://example.org/unsubscribe?t=X\n'
+             'https://example.org/preferences/abc\n'
+             'Manage your subscription:\n<https://t.co/abc>\n'
+             '[Stop](https://t.co/def)')
+    html = '<a href="https://t.co/def">Unsubscribe</a>'
+    for body in (plain.replace('[Stop](https://t.co/def)', ''),
+                 plain + '\n\n--- HTML version ---\n' + html):
+        out = _extraction_body(body)
+        assert scan_tip_urls(None, out) == ['https://example.org/paper']
