@@ -212,6 +212,31 @@ X_ACCOUNTS_DISABLED: list[tuple[str, str]] = [
     ("openclaw", "OpenClaw"),  # openclaw.ai
     ("aidigest_", "AI Digest / AI Village"),  # theaidigest.org
     ("mattprd", "Matt Schlicht (Moltbook)"),  # moltbook.com
+    # Cooperative AI and MARL researchers.
+    ("lrhammond", "Lewis Hammond"),  # lewishammond.com
+    ("j_foerst", "Jakob Foerster"),  # jakobfoerster.com
+    ("FLAIR_Ox", "FLAIR (Oxford)"),  # foersterlab.com
+    ("s_albrecht", "Stefano Albrecht"),  # agents-lab.org
+    ("natashajaques", "Natasha Jaques"),  # natashajaques.ai
+    ("ghadfield", "Gillian Hadfield"),  # gillianhadfield.org
+    ("milindtambe_ai", "Milind Tambe"),  # teamcore.seas.harvard.edu
+    # Swarms, agent societies and collective intelligence.
+    ("aprorok", "Amanda Prorok"),  # proroklab.org
+    ("joon_s_pk", "Joon Sung Park"),  # joonsungpark.com
+    ("simile_ai", "Simile"),  # simile.ai
+    ("societies_ai", "Artificial Societies"),  # societies.io
+    ("CamelAIOrg", "CAMEL-AI"),  # camel-ai.org
+    ("SakanaAILabs", "Sakana AI"),  # sakana.ai
+    ("metagov_project", "Metagov"),  # metagov.org
+    ("collect_intel", "Collective Intelligence Project"),  # cip.org
+    # Agent markets and protocols.
+    ("autonolas", "Olas"),  # olas.network
+    ("virtuals_io", "Virtuals Protocol"),  # virtuals.io
+    ("bittensor", "Bittensor"),  # bittensor.com
+    ("x402", "x402"),  # x402.org
+    # Commercial personal agents.
+    ("manusai", "Manus"),  # manus.im
+    ("NousResearch", "Nous Research"),  # nousresearch.com
 ]
 
 # Source keys for handles that used to be seeded and were removed. Seeding is
