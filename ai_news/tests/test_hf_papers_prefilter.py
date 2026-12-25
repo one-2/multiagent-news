@@ -19,3 +19,9 @@ def test_spatial_coordinates_do_not_pass_the_prefilter():
 def test_coordination_between_agents_still_passes():
     kept = ['Whole-Body Coordination', 'Coordinating tool calls', 'Coordinated exploration']
     assert _titles(*kept) == kept
+
+
+def test_agents_or_robots_that_coordinate_pass():
+    kept = ['GameCrafter coordinates specialist agents and tools', 'How agents coordinate',
+            'Robots that coordinate', 'A planner to coordinate many robots']
+    assert _titles(*kept) == kept
