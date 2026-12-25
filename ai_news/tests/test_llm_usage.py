@@ -7,13 +7,14 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import select
 
 import server.admin as admin
-from ai_news import config
-from ai_news.llm import pricing
+from ai_news import config, db
+from ai_news.llm import outbox, pricing
 from ai_news.llm.provider import ClaudeProvider, StubProvider, _usage_stage
 from ai_news.llm.usage import flush_llm_usage
-from ai_news.models import LlmUsage
+from ai_news.models import Item, ItemStatus, LlmUsage
 
 
 # --- pricing ----------------------------------------------------------------
@@ -671,3 +672,54 @@ async def test_a_finalize_that_raises_still_records_its_spend(engine, session):
     await session.rollback()
     rows = (await session.execute(select(LlmUsage))).scalars().all()
     assert [r.stage for r in rows] == ["revise"]
+
+
+# --- durable outbox ----------------------------------------------------------
+
+
+async def test_rolled_back_usage_is_replayed_once(session):
+    prov = _LedgerProvider([_record()])
+    # A write first, as in a real run: pysqlite opens no transaction for a bare
+    # SAVEPOINT, so without one the ledger row would commit on release.
+    session.add(Item(url="http://half/1", title="half", status=ItemStatus.NEW))
+    await session.flush()
+    assert await flush_llm_usage(session, prov) == 1
+    await session.rollback()  # the run failed after the flush
+    assert (await session.execute(select(LlmUsage))).scalars().all() == []
+
+    assert await flush_llm_usage(session, prov) == 1  # nothing left in memory
+    await session.commit()
+    assert await flush_llm_usage(session, prov) == 0
+    assert len((await session.execute(select(LlmUsage))).scalars().all()) == 1
+    assert outbox.pending(db.database_url()) == []
+
+
+async def test_retry_in_the_same_transaction_does_not_duplicate(session):
+    prov = _LedgerProvider([_record()])
+    assert await flush_llm_usage(session, prov) == 1
+    assert await flush_llm_usage(session, prov) == 0
+    assert len(outbox.pending(db.database_url())) == 1  # not committed yet
+    await session.commit()
+    assert outbox.pending(db.database_url()) == []
+
+
+async def test_released_savepoint_does_not_acknowledge(session):
+    prov = _LedgerProvider([_record()])
+    await flush_llm_usage(session, prov)
+    async with session.begin_nested():
+        pass
+    assert len(outbox.pending(db.database_url())) == 1
+
+
+async def test_record_left_by_a_killed_process_is_written(session):
+    assert outbox.put(_record(), db.database_url())  # never drained
+    assert await flush_llm_usage(session, StubProvider()) == 1
+    await session.commit()
+    assert outbox.pending(db.database_url()) == []
+
+
+async def test_note_usage_journals_before_any_flush(session):
+    p = ClaudeProvider(api_key="test")
+    p._append_usage("claude-sonnet-5-5", False, {"input_tokens": 1})
+    (on_disk,) = outbox.pending(db.database_url())
+    assert on_disk["id"] == p.drain_usage()[0]["id"]

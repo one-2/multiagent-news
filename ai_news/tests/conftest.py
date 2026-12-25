@@ -17,7 +17,7 @@ from ai_news.llm.provider import reset_provider
 
 
 @pytest.fixture(autouse=True)
-def _hermetic_llm(monkeypatch):
+def _hermetic_llm(monkeypatch, tmp_path):
     """Keep the suite offline even when a real ANTHROPIC_API_KEY is in .env.
 
     Tests that specifically want a live provider re-set the key in their own
@@ -31,11 +31,14 @@ def _hermetic_llm(monkeypatch):
     log instead of hitting the live Mailgun API.
     """
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", None, raising=False)
+    monkeypatch.setattr(config, "LLM_USAGE_OUTBOX_DIR", str(tmp_path / "usage_outbox"))
     monkeypatch.setattr(config, "MANIFOLD_ENABLED", False, raising=False)
     monkeypatch.setattr(config, "X_API_BEARER_TOKEN", None, raising=False)
     # ...and the OpenRouter key, so the scouts/scoring never reach GPT-6 Luna
     # (the OpenRouter tests set it and inject a fake transport / chat).
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", None, raising=False)
+    # Scout link checks fetch real pages; the tests of the check turn it on.
+    monkeypatch.setattr(config, "SCOUT_VERIFY_URLS", False)
     # A 403 in a fake transport must not reach the real curl_cffi fallback
     # (the fallback tests set it True and patch _browser_tls_get).
     monkeypatch.setattr(config, "BROWSER_TLS_FALLBACK", False, raising=False)

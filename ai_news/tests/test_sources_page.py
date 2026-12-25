@@ -149,7 +149,8 @@ def test_lesswrong_karma_feed_is_the_current_lesswrong_row():
     assert parse_qs(feed.query) == {"view": ["community-rss"], "karmaThreshold": ["75"]}
     forums = dict(sources_routes.rss_groups())["Papers, forums & discussion"]
     assert [name for name, _ in forums if name.startswith("LessWrong")] == [
-        "LessWrong (posts past 75 karma)", "LessWrong (recent posts)"]
+        "LessWrong (posts past 75 karma)", "LessWrong (posts past 30 karma)",
+        "LessWrong (recent posts)"]
 
 
 def test_x_org_accounts_carry_the_2026_11_20_additions():

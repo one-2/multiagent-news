@@ -43,6 +43,13 @@ def _normalize_sqlite_url(url: str) -> str:
     return url
 
 
+def database_url() -> str:
+    """The URL of the live engine (password masked), else the configured one."""
+    if _engine is not None:
+        return _engine.url.render_as_string(hide_password=True)
+    return config.DATABASE_URL or ""
+
+
 def init_db(database_url: str | None = None, **kwargs) -> AsyncEngine:
     """Create the engine + session factory. Idempotent within a process.
 

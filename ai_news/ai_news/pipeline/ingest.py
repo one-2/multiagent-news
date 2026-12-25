@@ -19,7 +19,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_news import config
-from ai_news.anomalies import note_anomaly
+from ai_news.anomalies import capture, note_anomaly
 from ai_news.models import Item, ItemStatus, Source, SourceCursor, ITEM_AUTHOR_MAX_LEN
 from ai_news.sources import get_adapter, has_adapter
 from ai_news.sources.base import (
@@ -30,6 +30,10 @@ from ai_news.sources.x_stats import record_x_ingest_stats
 logger = logging.getLogger(__name__)
 
 _MAX_CONCURRENCY = 8
+
+# The last run's per-source outcome, for run reports: key -> status
+# ("ok", "empty", "partial", "failed"), item counts and our own failure notes.
+source_outcomes: dict[str, dict] = {}
 # Defence-in-depth cap on title length (the column is Text/uncapped).
 _MAX_TITLE_LEN = 2000
 # The bounded VARCHAR columns on Item — external data must be clamped to fit,
@@ -128,6 +132,22 @@ def _record_corroboration(
 
 
 async def _fetch_source(source: Source, cursor: SourceCursor | None) -> tuple[Source, list[RawItem]]:
+    with capture() as notes:
+        source, items = await _read_source(source, cursor)
+    if notes:
+        status = "partial" if items else "failed"
+    else:
+        status = "ok" if items else "empty"
+    source_outcomes[str(source.key)] = {
+        "status": status,
+        "returned": len(items),
+        "undated": sum(i.published_at is None for i in items),
+        "notes": notes,
+    }
+    return source, items
+
+
+async def _read_source(source: Source, cursor: SourceCursor | None) -> tuple[Source, list[RawItem]]:
     if not has_adapter(source.type):
         logger.warning("No adapter for source %s (type=%s) — skipping", source.key, source.type)
         key = re.sub(r"[^a-zA-Z0-9_.-]", "?", str(source.key))[:80]
@@ -173,6 +193,7 @@ async def ingest(session: AsyncSession) -> list[Item]:
         async with sem:
             return await _fetch_source(src, cursors.get(src.id))
 
+    source_outcomes.clear()
     fetched = await asyncio.gather(*[_guarded(s) for s in sources])
 
     # Global URL dedup — load the items we already hold for any fetched URL

@@ -29,10 +29,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import NamedTuple
 
-from ai_news import config
+from ai_news import config, db
 from ai_news.models import ITEM_AUTHOR_MAX_LEN
 from ai_news.anomalies import note_anomaly
-from ai_news.llm import openrouter, pricing, prompts
+from ai_news.llm import openrouter, outbox, pricing, prompts
 from ai_news.sources import base as sources_base
 from ai_news.sources import x as x_source
 
@@ -4868,14 +4868,17 @@ class ClaudeProvider(LLMProvider):
         today = config.editorial_today()
         if cost_usd is None:
             cost_usd = pricing.compute_cost_usd(model, batch=batch, on=today, **counts)
-        self._usage_log.append({
+        record = {
             "run_date": today,
             "stage": _usage_stage.get(),
             "model": model,
             "batch": batch,
             **counts,
             "cost_usd": cost_usd,
-        })
+        }
+        # On disk at once: a run killed before the next flush keeps the spend.
+        outbox.put(record, db.database_url())
+        self._usage_log.append(record)
 
     def reset_run_state(self) -> None:
         """Start the run with the Luna breaker closed. The provider is a
