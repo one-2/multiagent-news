@@ -195,7 +195,7 @@ SEED_SOURCES: list[dict] = [
      "config": {"feed_url": "https://qwen.ai/research/rss", "multiagent_prefilter": True}},
     {"key": "nvidia_developer", "name": "NVIDIA Developer Blog", "type": SourceType.RSS,
      "url": "https://developer.nvidia.com/blog/", "category": CATEGORY_LABS,
-     "config": {"feed_url": "https://developer.nvidia.com/blog/feed/", "multiagent_prefilter": True}},
+     "config": {"feed_url": "https://developer.nvidia.com/blog/feed/", "multiagent_prefilter": "strict"}},
 
     # --- Newsletters, Substacks & media -------------------------------------
     {"key": "aivillage_blog", "name": "AI Village", "type": SourceType.RSS,
