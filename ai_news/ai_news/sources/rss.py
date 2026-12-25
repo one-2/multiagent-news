@@ -51,9 +51,9 @@ _MULTIAGENT_TERMS = re.compile(
 # "strict" asks for agents that interact, or a large agent population. A bare
 # "agent", a count of separate agents and one person with one agent do not pass.
 _INTERACTION_TERMS = re.compile(
-    r"""\b(?:
+    r"""(?:\$[nkm]\$[ -]agents?|\b(?:
       (?:multi|many)[ -]?(?:agent(?:s|ic)?|robots?) | inter[ -]?agent | agent[ -]agent
-    | multiple\ (?:[\w-]+\ )?agents | sub[ -]?agents? | swarms? | collective\ intelligence | marl
+    | multiple\ (?:[\w-]+\ )?agents | sub[ -]?agents? | (?<!docker[ -])(?<!particle[ -])swarms? | collective\ intelligence | marl
     | agent[ -]to[ -]agent | collu(?:de[sd]?|ding|sion)
     # Groups of agents. Not "human-agent teams": that can be one person, one agent.
     | (?<!human-)(?<!user-)(?<!human\ )(?<!user\ )(?<!human-ai\ )
@@ -63,13 +63,18 @@ _INTERACTION_TERMS = re.compile(
     | (?<!\w-)(?<!human\ )(?<!user\ )(?<!human-ai\ )(?<!offline\ )
         agent[ -](?:coordination|collaboration|cooperation|negotiations?|communication)
     | (?:coordination|collaboration|cooperation|communication|negotiation|competition|
-        interaction|trust|influence|conflict|hand-?off|debate|protocol)s?\ (?:between|among)\ 
+        interaction|trust|influence|conflict|hand-?off|debate|protocol|consensus|agreement)s?\ (?:between|among)\ 
         (?:[\w-]+\ ){0,2}(?:agents|robots)
     | (?:teams?|fleets?|societ(?:y|ies)|populations?|networks?|collectives?|ecosystems?|
         market(?:place)?s?|groups?)\ of\ (?:humans\ and\ )?(?:[\w-]+\ ){0,2}?(?:agents|robots)
     | social\ networks?\ (?:of|for)\ (?:[\w-]+\ )?agents
     # Large scale: in words, or 100 and more (a year is not a count).
-    | (?:hundreds|thousands|millions|dozens)\ of\ (?:[\w-]+\ ){0,2}?(?:agents|robots)
+    | (?:hundreds|thousands|millions|dozens)\ of\ (?!(?:dollars|pounds|euros|users|people)\b)
+        (?:(?!(?:for|to|in|on|from|by|with|into|about|using)\b)(?:[\w-]+|\([\w-]+\))\ ){0,5}?(?:agents|robots)
+    | (?:hundred|thousand|million|billion)-agents?
+    | (?:a|one|two|three|five|ten)\ (?:hundred|thousand|million)\ (?!(?:dollars?|for|to|in)\b)
+        (?:[\w-]+\ ){0,2}?agents
+    | price\ of\ anarchy
     | (?<![\w.,-])(?!(?:19|20)\d\d\ )(?:\d{3,}|\d{1,3}(?:,\d{3})+|\d+[km])\ (?:[\w-]+\ )?agents
     | (?:interacting|cooperating|collaborating|competing|negotiating|coordinating|orchestrating|
         orchestrates?|parallel)\ (?:[\w-]+\ ){0,2}agents
@@ -79,17 +84,17 @@ _INTERACTION_TERMS = re.compile(
         \ (?:to\ |with\ )?(?:each\ other|one\ another|together|other\ agents)
     | humans\ and\ (?:[\w-]+\ )?agents\ (?:collaborat|cooperat|coordinat|negotiat|interact|work)\w*
     | cooperative\ (?:ai|(?:[\w-]+\ )?agents) | agent-based\ (?:model\w*|simulation\w*)
-    | generative\ agents | game[ -]theor\w+ | multi[ -]?player | emergent\ communication
-    | synthetic[ -]populations? | llm\ societ\w+ | agentic\ (?:commerce|econom\w+|markets?|web)
+    | generative\ agents | emergent\ communication
+    | synthetic[ -]populations? | llm\ societ\w+ | agentic\ (?:econom\w+|markets?)
     | agent\ arenas? | moltbook
     # How papers say it: game theory, fair division, coordination with partners.
     | partner\ agents? | n\ agents | agent\ hand-?offs? | zero-shot\ coordination
     | nash\ (?:equilibri\w+|regret) | (?:market|mixed|correlated)\ equilibri\w+
-    | markov\ (?:[\w$α-]+\ )?games? | (?:zero|general)[ -]sum | fair\ division | envy-free\w*
+    | markov\ (?:[\w$α-]+\ )?games? | (?:zero|general)[ -]sum\ (?:[\w-]+\ ){0,2}games? | fair\ division | envy-free\w*
     | maximin\ share | bidders?
     | coordinates?\ (?:[\w-]+\ ){0,3}(?:agents|robots)
     | robots\ (?:(?:that|to|can)\ )?coordinat\w*
-    )\b""", re.I | re.X
+    )\b)""", re.I | re.X
 )
 _DASHES = re.compile("[\u2010-\u2015\u2212]")
 
@@ -97,7 +102,7 @@ _DASHES = re.compile("[\u2010-\u2015\u2212]")
 # Multi-agent-focused labs and groups. Their procedural news passes too.
 _LAB_NAMES = re.compile(
     r"\b(?:cooperative ai foundation|foerster lab|flair lab|prorok lab|autonomous agents research group|"
-    r"ai village|ai digest|simile ai|artificial societies|farama|olas network|equilibria network|"
+    r"ai village|simile ai|artificial societies|olas network|equilibria network|"
     r"alignment of complex systems)\b", re.I
 )
 _PROCEDURAL = re.compile(
@@ -105,7 +110,7 @@ _PROCEDURAL = re.compile(
     r"fellows(?:hips?)?|phd (?:positions?|students?)|postdoc\w*|openings?|applications?|apply|"
     r"call for \w+|workshops?|conferences?|symposi\w+|seminars?|talk series|summer school|hackathons?|"
     r"events?|meet-?ups?|competitions?|challenges?|funding|funded|grants?|raises|raised|seed round|"
-    r"series [a-e]|partner\w*|joins?|v?\d+\.\d+(?:\.\d+)?)\b", re.I
+    r"series [a-e]|partner\w*|joins?)\b", re.I
 )
 
 
@@ -113,9 +118,31 @@ def _in_scope(item, config: dict) -> bool:
     """Multi-agent work, or procedural news of a multi-agent-focused lab."""
     if _INTERACTION_TERMS.search(_DASHES.sub("-", f"{item.title} {item.summary or ''}")):
         return True
-    if not (config.get("multiagent_lab") or _LAB_NAMES.search(item.title)):
+    # A web search can return another organisation's news, so a search source of a
+    # lab names it in ``lab_name``; other lab sources publish only their own.
+    if config.get("lab_name"):
+        named = re.search(config["lab_name"], item.title, re.I)
+    else:
+        named = config.get("multiagent_lab") or _LAB_NAMES.search(item.title)
+    if not named:
         return False
     return bool(config.get("release_feed") or _PROCEDURAL.search(item.title))
+
+
+def is_roundup_issue(item, config: dict | None) -> bool:
+    """A newsletter issue that ``explode_roundups`` unpacks into stories."""
+    config = config or {}
+    if not config.get("roundup"):
+        return False
+    pattern = config.get("roundup_title_pattern")
+    if not pattern:
+        return True
+    # The title or the subtitle: Transformer moved its marker between the two.
+    try:
+        return any(re.search(pattern, text or "") for text in (item.title, item.summary))
+    except re.error:
+        logger.warning("Bad roundup_title_pattern %r, treating the item as a roundup", pattern)
+        return True
 
 
 def apply_prefilter(items: list, config: dict | None) -> list:
@@ -123,9 +150,17 @@ def apply_prefilter(items: list, config: dict | None) -> list:
     mode = (config or {}).get("multiagent_prefilter")
     if not mode:
         return items
-    if mode == "strict":
-        return [item for item in items if _in_scope(item, config)]
-    return [item for item in items if _MULTIAGENT_TERMS.search(f"{item.title} {item.summary or ''}")]
+    # A roundup issue is kept whatever its short feed summary says: the stories
+    # it links are gated one by one after extraction.
+    return [item for item in items
+            if is_roundup_issue(item, config) or matches_scope(item, config)]
+
+
+def matches_scope(item, config: dict) -> bool:
+    """The scope rule for one story, with no roundup exemption."""
+    if config["multiagent_prefilter"] == "strict":
+        return _in_scope(item, config)
+    return bool(_MULTIAGENT_TERMS.search(f"{item.title} {item.summary or ''}"))
 
 
 def _to_utc(parsed: struct_time | None) -> datetime | None:

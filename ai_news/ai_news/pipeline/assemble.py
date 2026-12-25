@@ -42,6 +42,7 @@ from ai_news.pipeline.itemops import (
 )
 from ai_news.enrich import is_lw_comment_url
 from ai_news.sources.base import strip_tracking_params
+from ai_news.sources.rss import apply_prefilter
 from ai_news.sources.x import parse_status_url
 
 logger = logging.getLogger(__name__)
@@ -1818,7 +1819,14 @@ async def assemble_issue(
         else:
             # An editor-found story (the assembly web check) — persist it like a
             # reviewer-added revise item: real-URL invariant enforced inside,
-            # scored so the trends contract stays populated.
+            # scored so the trends contract stays populated. The scope rule of
+            # every source applies to these stories too.
+            if not apply_prefilter([chosen], {"multiagent_prefilter": "strict"}):
+                logger.warning("Assembly: editor-found story is out of scope, skipped: %s", chosen.url)
+                note_anomaly("assembly", "editor-listed story dropped: not multi-agent")
+                if len(placed_titles) < 2:
+                    lead_dropped = True
+                continue
             item = await get_or_create_item(
                 session, url=chosen.url, title=chosen.title, summary=chosen.summary,
                 source_name=chosen.source_name, provider=provider,

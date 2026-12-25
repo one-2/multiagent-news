@@ -29,7 +29,6 @@ candidate window like any other item.
 from __future__ import annotations
 
 import logging
-import re
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
@@ -40,7 +39,7 @@ from ai_news.llm.provider import LLMProvider, _same_page
 from ai_news.models import Item, ItemStatus, Source
 from ai_news.pipeline.ingest import _record_corroboration
 from ai_news.pipeline.itemops import get_or_create
-from ai_news.sources.rss import apply_prefilter
+from ai_news.sources.rss import is_roundup_issue, matches_scope
 
 logger = logging.getLogger(__name__)
 
@@ -83,28 +82,11 @@ async def explode_roundups(session: AsyncSession, provider: LLMProvider) -> dict
     now = datetime.now(timezone.utc)
     for parent in parents:
         src = roundup_sources[parent.source_id]
-        pattern = (src.config or {}).get("roundup_title_pattern")
-        if pattern:
-            # The title OR the stored summary (an RSS item's subtitle):
-            # Transformer moved "Transformer Weekly: …" from the title into
-            # the subtitle by 2026-09-25, and a title-only gate stamped every
-            # Weekly "not a roundup" for six weeks (selection audit 2026-11-07).
-            try:
-                is_roundup = any(
-                    re.search(pattern, text)
-                    for text in (parent.title or "", parent.summary or "")
-                )
-            except re.error:
-                logger.warning(
-                    "Bad roundup_title_pattern for %s: %r — skipping the gate",
-                    src.key, pattern,
-                )
-                is_roundup = True
-            if not is_roundup:
-                # A single-story article from a mixed feed — considered, not
-                # a roundup. Stamp so it isn't re-examined every run.
-                parent.roundup_extracted_at = now
-                continue
+        if not is_roundup_issue(parent, src.config):
+            # A single-story article from a mixed feed: considered, not a
+            # roundup. Stamp so it isn't re-examined every run.
+            parent.roundup_extracted_at = now
+            continue
         try:
             extracts = await provider.extract_roundup_items({
                 "title": parent.title,
@@ -124,7 +106,8 @@ async def explode_roundups(session: AsyncSession, provider: LLMProvider) -> dict
         kept = [
             ex for ex in extracts[: config.ROUNDUP_MAX_ITEMS]
             if not _same_page(ex.url, parent.url)  # belt to the provider-side drop
-            and apply_prefilter([ex], src.config)  # the source's scope rule
+            and (not (src.config or {}).get("multiagent_prefilter")
+                 or matches_scope(ex, src.config))  # the source's scope rule
         ]
         n_created = 0
         for ex in kept:

@@ -369,7 +369,16 @@ _MULTIAGENT_LABS = {
     "cambridge_prorok", "ntu_agents_lab", "farama_pettingzoo", "flair_jaxmarl", "flair_oxford",
     "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "swarmchase", "cooperative_ai",
     "theaidigest", "aivillage_blog", "artificial_societies", "simile", "acs_research",
-    "equilibria_network", "olas_network", "epfl_lis",
+    "equilibria_network", "olas_network",
+}
+
+# Lab sources read by web search: procedural news must name the lab.
+_LAB_SEARCH_NAMES = {
+    "artificial_societies": r"\bartificial societies\b|societies\.io",
+    "simile": r"\bsimile\b",
+    "acs_research": r"\balignment of complex systems\b|\bACS\b",
+    "equilibria_network": r"\bequilibria network\b",
+    "olas_network": r"\bolas\b",
 }
 
 for _spec in SEED_SOURCES:
@@ -389,6 +398,8 @@ for _spec in SEED_SOURCES:
     _spec.setdefault("config", {})["multiagent_prefilter"] = "strict"
     if _spec["key"] in _MULTIAGENT_LABS:
         _spec["config"]["multiagent_lab"] = True
+        if _spec["key"] in _LAB_SEARCH_NAMES:
+            _spec["config"]["lab_name"] = _LAB_SEARCH_NAMES[_spec["key"]]
         if _spec["publication_type"] == "software_release":
             _spec["config"]["release_feed"] = True
 del _spec
