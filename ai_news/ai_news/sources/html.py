@@ -61,6 +61,7 @@ from ai_news.sources.base import (
     source_adapter,
     strip_html,
 )
+from ai_news.sources.rss import apply_prefilter
 
 if TYPE_CHECKING:
     from ai_news.models import Source
@@ -507,7 +508,7 @@ class HTMLAdapter(SourceAdapter):
                 await _enrich_articles(items, article_limit)
             # The shared helper to_utc-normalises both sides — a SQLite round-trip
             # hands the cursor back naive, and our <time> dates are always aware.
-            return filter_since(items, since)
+            return apply_prefilter(filter_since(items, since), cfg)
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("HTML fetch failed for %s (%s): %s", source.key, index_url, exc_text(exc))
             note_anomaly("fetch", f"source {source.key} failed: {type(exc).__name__}")

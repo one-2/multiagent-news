@@ -48,6 +48,49 @@ _MULTIAGENT_TERMS = re.compile(
     r"\b(?:agents?|agentic|multi[ -]?agent|swarms?|collective intelligence|"
     r"coordina\w*|cooperat\w*|negotiat\w*|game theory|robot fleets?)\b", re.I
 )
+# "strict" asks for agents that interact, or a large agent population. A bare
+# "agent", a count of separate agents and one person with one agent do not pass.
+_INTERACTION_TERMS = re.compile(
+    r"""\b(?:
+      (?:multi|many)[ -]?(?:agent(?:s|ic)?|robots?) | inter[ -]?agent | agent[ -]agent
+    | multiple\ (?:[\w-]+\ )?agents | sub[ -]?agents? | swarms? | collective\ intelligence | marl
+    | agent[ -]to[ -]agent | collu(?:de[sd]?|ding|sion)
+    # Groups of agents. Not "human-agent teams": that can be one person, one agent.
+    | (?<!human-)(?<!user-)(?<!human\ )(?<!user\ )(?<!human-ai\ )
+        (?:agent|robot)[ -](?:teams?|fleets?|societ\w+|econom\w+|market(?:place)?s?|networks?|
+        populations?|collectives?|ecosystems?|orchestration)
+    # Activities between agents. Not after "<word>-" (user-agent, developer-agent).
+    | (?<!\w-)(?<!human\ )(?<!user\ )(?<!human-ai\ )(?<!offline\ )
+        agent[ -](?:coordination|collaboration|cooperation|negotiations?|communication)
+    | (?:coordination|collaboration|cooperation|communication|negotiation|competition|
+        interaction|trust|influence|conflict|hand-?off|debate|protocol)s?\ (?:between|among)\ 
+        (?:[\w-]+\ ){0,2}(?:agents|robots)
+    | (?:teams?|fleets?|societ(?:y|ies)|populations?|networks?|collectives?|ecosystems?|
+        market(?:place)?s?|groups?)\ of\ (?:humans\ and\ )?(?:[\w-]+\ ){0,2}?(?:agents|robots)
+    | social\ networks?\ (?:of|for)\ (?:[\w-]+\ )?agents
+    # Large scale: in words, or 100 and more (a year is not a count).
+    | (?:hundreds|thousands|millions|dozens)\ of\ (?:[\w-]+\ ){0,2}?(?:agents|robots)
+    | (?<![\w.,-])(?!(?:19|20)\d\d\ )(?:\d{3,}|\d{1,3}(?:,\d{3})+|\d+[km])\ (?:[\w-]+\ )?agents
+    | (?:interacting|cooperating|collaborating|competing|negotiating|coordinating|orchestrating|
+        orchestrates?|parallel)\ (?:[\w-]+\ ){0,2}agents
+    | agents\ (?:(?:that|who|can|to)\ )?(?:collaborat\w*|cooperat\w*|coordinat\w*|negotiat\w*|
+        compet(?:e[sd]?|ing)|collud\w*)
+    | agents\ (?:(?:that|are|can)\ )?(?:talk|speak|communicat|interact|work|help|trad|deal)\w*
+        \ (?:to\ |with\ )?(?:each\ other|one\ another|together|other\ agents)
+    | humans\ and\ (?:[\w-]+\ )?agents\ (?:collaborat|cooperat|coordinat|negotiat|interact|work)\w*
+    )\b""", re.I | re.X
+)
+_DASHES = re.compile("[\u2010-\u2015\u2212]")
+
+
+def apply_prefilter(items: list, config: dict | None) -> list:
+    """Opt-in keyword triage: ``multiagent_prefilter`` is True (broad) or "strict"."""
+    mode = (config or {}).get("multiagent_prefilter")
+    if not mode:
+        return items
+    terms = _INTERACTION_TERMS if mode == "strict" else _MULTIAGENT_TERMS
+    return [item for item in items
+            if terms.search(_DASHES.sub("-", f"{item.title} {item.summary or ''}"))]
 
 
 def _to_utc(parsed: struct_time | None) -> datetime | None:
@@ -126,10 +169,7 @@ class RSSAdapter(SourceAdapter):
             if not items and not (await asyncio.to_thread(feedparser.parse, resp.content)).get("version"):
                 note_anomaly("fetch", f"source {source.key} returned no recognisable feed")
             items = filter_since(items, since)
-            if (source.config or {}).get("multiagent_prefilter"):
-                items = [item for item in items if _MULTIAGENT_TERMS.search(
-                    f"{item.title} {item.summary or ''}")]
-            return items
+            return apply_prefilter(items, source.config)
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("RSS fetch failed for %s (%s): %s", source.key, feed_url, exc_text(exc))
             note_anomaly("fetch", f"source {source.key} failed: {type(exc).__name__}")
