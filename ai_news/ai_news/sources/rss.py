@@ -47,6 +47,21 @@ _MULTIAGENT_TERMS = re.compile(
     r"\b(?:agents?|agentic|multi[ -]?agent|swarms?|collective intelligence|"
     r"coordina\w*|cooperat\w*|negotiat\w*|game theory|robot fleets?)\b", re.I
 )
+# "strict" asks for a sign of more than one agent; a bare "agent" is not enough.
+_INTERACTION_TERMS = re.compile(
+    r"\b(?:multi[ -]?agents?|multiple agents|sub[ -]?agents?|swarms?|collective intelligence|"
+    r"(?:agent|robot)[ -](?:teams?|fleets?|interactions?|societ\w+|econom\w+|markets?|networks?)|"
+    r"agent[ -]to[ -]agent|between agents|collu(?:de[sd]?|ding|sion)|coordinat(?:ion|ing))\b", re.I
+)
+
+
+def apply_prefilter(items: list, config: dict | None) -> list:
+    """Opt-in keyword triage: ``multiagent_prefilter`` is True (broad) or "strict"."""
+    mode = (config or {}).get("multiagent_prefilter")
+    if not mode:
+        return items
+    terms = _INTERACTION_TERMS if mode == "strict" else _MULTIAGENT_TERMS
+    return [item for item in items if terms.search(f"{item.title} {item.summary or ''}")]
 
 
 def _to_utc(parsed: struct_time | None) -> datetime | None:
@@ -122,10 +137,7 @@ class RSSAdapter(SourceAdapter):
             )
             items = await asyncio.to_thread(parse_feed, resp.content, source.key)
             items = filter_since(items, since)
-            if (source.config or {}).get("multiagent_prefilter"):
-                items = [item for item in items if _MULTIAGENT_TERMS.search(
-                    f"{item.title} {item.summary or ''}")]
-            return items
+            return apply_prefilter(items, source.config)
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("RSS fetch failed for %s (%s): %s", source.key, feed_url, exc_text(exc))
             return []
