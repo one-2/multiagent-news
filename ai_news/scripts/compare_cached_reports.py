@@ -28,10 +28,12 @@ def compare(left, right):
             diffs.append({'url': url, 'title': a.get('title'), 'left': {k: a.get(k) for k in ('score', 'status', 'reason')}, 'right': {k: b.get(k) for k in ('score', 'status', 'reason')}})
     return {
         'warning': 'Candidate URLs alone do not verify identical cache contents, prompts, model versions or configuration. Check experiment manifests. Recorded costs may omit rolled-back usage (issue #4); zero is not proof of no charge.',
+        'same_input_snapshots': (left['manifest'] == right['manifest']
+                                 if left.get('manifest') and right.get('manifest') else None),
         'candidate_urls_match': lc.keys() == rc.keys(), 'candidate_only_left': sorted(lc.keys() - rc.keys()), 'candidate_only_right': sorted(rc.keys() - lc.keys()),
         'selected_both': sorted(ls.keys() & rs.keys()), 'selected_only_left': [v for k, v in ls.items() if k not in rs], 'selected_only_right': [v for k, v in rs.items() if k not in ls], 'candidate_verdict_differences': diffs,
-        'left': {**{k: left.get(k) for k in ('provider', 'recorded_cost_usd', 'usage_records', 'stub_assembled')}, 'edition': list(ls.values())},
-        'right': {**{k: right.get(k) for k in ('provider', 'recorded_cost_usd', 'usage_records', 'stub_assembled')}, 'edition': list(rs.values())},
+        'left': {**{k: left.get(k) for k in ('provider', 'recorded_cost_usd', 'usage_records', 'usage_by_stage', 'stub_assembled')}, 'edition': list(ls.values())},
+        'right': {**{k: right.get(k) for k in ('provider', 'recorded_cost_usd', 'usage_records', 'usage_by_stage', 'stub_assembled')}, 'edition': list(rs.values())},
     }
 
 
