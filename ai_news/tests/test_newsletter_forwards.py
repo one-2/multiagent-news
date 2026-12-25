@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import datetime, timezone
 
+import pytest
 from sqlalchemy import select
 
 from ai_news import config, db
@@ -131,3 +132,20 @@ def test_account_links_are_removed_from_plain_text():
                  plain + '\n\n--- HTML version ---\n' + html):
         out = _extraction_body(body)
         assert scan_tip_urls(None, out) == ['https://example.org/paper']
+
+
+@pytest.mark.parametrize('line', [
+    'To unsubscribe, visit https://t.co/x',
+    'Click here to unsubscribe: https://t.co/x',
+    'Stop these emails (unsubscribe) https://t.co/x',
+    'View online https://example.org/v | Unsubscribe https://t.co/x',
+    '> Unsubscribe: https://t.co/x',
+    'https://example.org/unsubscribe.php?u=1',
+])
+def test_account_footer_wording_is_removed(line):
+    from ai_news.pipeline.newsletter_forwards import _extraction_body
+    kept = ['https://example.org/paper'] + (['https://example.org/v'] if '/v ' in line else [])
+    html_only = ('\n\n--- HTML version ---\n<p>Why readers unsubscribe</p>'
+                 + ''.join(f'<p>{x}</p>' for x in ('https://example.org/paper', line)))
+    for body in (f'https://example.org/paper\n{line}', html_only):
+        assert scan_tip_urls(None, _extraction_body(body)) == kept

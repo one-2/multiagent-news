@@ -22,10 +22,17 @@ logger = logging.getLogger(__name__)
 # Account links of a subscription. A lookup of one could unsubscribe or confirm,
 # so they are never resolved and never candidates.
 _ACCOUNT_PATH = re.compile(
-    r"/(?:unsubscribe|optout|opt-out|disable_email|preferences|manage|settings)(?:/|$)", re.I)
+    r"/(?:unsubscribe|optout|opt-out|disable_email|preferences|manage|settings)(?:\.\w+)?(?:/|$)", re.I)
 _ACCOUNT_TEXT = re.compile(
     r"^(?:unsubscribe|opt out|manage (?:your )?(?:subscription|preferences)"
     r"|(?:email |update (?:your )?)preferences|confirm (?:your )?(?:email|subscription))\b", re.I)
+
+
+# The same wording inside a line of text, before a link.
+_ACCOUNT_WORDS = re.compile(
+    r"\b(?:unsubscribe|opt[ -]?out|manage (?:your )?(?:subscription|preferences)"
+    r"|(?:email |update (?:your )?)preferences|confirm (?:your )?(?:email|subscription))\b", re.I)
+_BLOCK_TAGS = {"br", "p", "div", "li", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6"}
 
 
 def _is_account_url(url: str) -> bool:
@@ -46,6 +53,8 @@ class _NewsletterAnchors(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag.lower() in ("style", "script"):
             self.hidden += 1
+        if tag.lower() in _BLOCK_TAGS:
+            self.text.append("\n")
         if tag.lower() == "a":
             href = dict(attrs).get("href") or ""
             self.current = [href, ""] if href.startswith(("https://", "http://")) else None
@@ -56,7 +65,14 @@ class _NewsletterAnchors(HTMLParser):
         if self.current is not None:
             self.current[1] += data
 
+    def visible_text(self) -> str:
+        """One line per HTML block."""
+        lines = (" ".join(line.split()) for line in " ".join(self.text).split("\n"))
+        return "\n".join(line for line in lines if line)
+
     def handle_endtag(self, tag):
+        if tag.lower() in _BLOCK_TAGS:
+            self.text.append("\n")
         if tag.lower() in ("style", "script") and self.hidden:
             self.hidden -= 1
         if tag.lower() == "a" and self.current is not None:
@@ -72,14 +88,20 @@ def _account_links(body: str) -> set[str]:
     parser.feed(html)
     found = {url for text, url in parser.links if _ACCOUNT_TEXT.match(text)}
     label = False  # the line before is an account label without its own link
-    for line in plain.splitlines():
+    for line in f"{plain}\n{parser.visible_text()}".splitlines():
         if not line.strip():
             continue
-        urls = scan_tip_urls(None, line)
-        named = bool(_ACCOUNT_TEXT.match(line.lstrip(" \t*-|[(<")))
-        if named or label:
-            found.update(urls)
-        label = named and not urls
+        line = unescape(line)
+        before, end = "", 0  # the line's words up to the link, without other links
+        urls = list(_TIP_URL_RE.finditer(line))
+        for url in urls:
+            before += line[end:url.start()]
+            end = url.end()
+            if label or _ACCOUNT_WORDS.search(before):
+                found.add(url[0].rstrip(".,;:!?"))
+        words = line.strip().lstrip("*-|[(<> \t")
+        label = not urls and bool(_ACCOUNT_TEXT.match(words) or (
+            line.rstrip().endswith(":") and _ACCOUNT_WORDS.search(words)))
     found.update(url for url in scan_tip_urls(None, unescape(body)) if _is_account_url(url))
     return found
 
@@ -114,7 +136,7 @@ def _extraction_body(body: str) -> str:
         if text and len(links) < 30 and url not in skip and not _is_account_url(url):
             links.append(f"{text}: {url}")
     if not plain.strip():  # HTML-only mail: its visible text is the newsletter
-        plain = " ".join(parser.text)
+        plain = parser.visible_text()
     return _TIP_URL_RE.sub(drop, plain)[:3500] + "\n\nLINKS IN FORWARDED EMAIL:\n" + "\n".join(links)[:4000]
 
 
