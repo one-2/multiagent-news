@@ -31,6 +31,17 @@ def test_parse_day_keeps_evidence_and_skips_bad_papers():
     assert item.summary.startswith("Many agents.") and "model-written" in item.summary
 
 
+@pytest.mark.parametrize("abstract, kept", [
+    ("A swarm of agents forms conventions.", True),
+    ("Populations of LLM agents trade in a market.", True),
+    ("We train one LLM agent to use tools.", False),
+    ("A matching market with many human buyers.", False),
+])
+def test_large_scale_filter(abstract, kept):
+    content = json.dumps({"papers": [_paper(title="Paper", abstract=abstract)]})
+    assert bool(las_papers.parse_day(content, large_scale_only=True)) is kept
+
+
 @pytest.mark.parametrize("content", ["not json", "[]", '{"papers": 3}'])
 def test_parse_day_rejects_a_malformed_file(content):
     with pytest.raises(ValueError):

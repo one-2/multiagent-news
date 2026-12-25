@@ -31,7 +31,7 @@ from pages_diagnostics import make_fetch_report, add_selection_report  # noqa: E
 
 def pages_specs():
     return {s['key']: s for s in SEED_SOURCES
-            if str(s['type']) in ('rss', 'html', 'hackernews', 'hf_papers', 'github_releases')}
+            if str(s['type']) in ('rss', 'html', 'hackernews', 'hf_papers', 'github_releases', 'las_papers')}
 
 
 def validate_snapshot(spec, content):
@@ -76,6 +76,9 @@ async def main():
     sem = asyncio.Semaphore(5)
 
     async def fetch(key):
+        if str(specs[key]['type']) == 'las_papers':
+            snapshots[key] = b''  # several day files: the adapter reads them itself
+            return
         async with sem:
             try:
                 response = await asyncio.wait_for(get_with_retry(

@@ -140,11 +140,11 @@ SEED_SOURCES: list[dict] = [
     {"key": "arxiv_ma", "name": "arXiv (cs.MA · cs.GT)", "type": SourceType.RSS,
      "url": "https://arxiv.org/list/cs.MA/recent", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://export.arxiv.org/api/query?search_query=cat%3Acs.MA%20OR%20cat%3Acs.GT&start=0&max_results=60&sortBy=submittedDate&sortOrder=descending"}},
-    # Off until the large-scale filter is on (evaluation: scripts/eval_las_papers.py).
+    # Filtered to large-scale multi-agent papers (scripts/eval_las_papers.py).
     {"key": "las_new_papers", "name": "arXiv papers kept by las-new-papers", "type": SourceType.LAS_PAPERS,
      "url": "https://raw.githubusercontent.com/Gigascale-Labs/las-new-papers/main/data/",
-     "category": CATEGORY_FORUMS, "enabled": False,
-     "config": {"same_publication_as": "arxiv_ma"}},
+     "category": CATEGORY_FORUMS,
+     "config": {"same_publication_as": "arxiv_ma", "large_scale_only": True}},
     {"key": "arxiv_multiagent", "name": "arXiv multi-agent research", "type": SourceType.RSS,
      "url": "https://arxiv.org/", "category": CATEGORY_FORUMS,
      "config": {"feed_url": "https://export.arxiv.org/api/query?search_query=all%3Amulti-agent&start=0&max_results=60&sortBy=submittedDate&sortOrder=descending", "same_publication_as": "arxiv_ma"}},
