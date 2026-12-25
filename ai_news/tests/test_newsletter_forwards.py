@@ -79,7 +79,7 @@ async def test_html_only_forward_end_to_end(client, monkeypatch, caplog):
     monkeypatch.setattr(config, 'MAILGUN_WEBHOOK_SIGNING_KEY', 'secret')
     monkeypatch.setattr(config, 'NEWSLETTER_FORWARD_SENDERS', ['hunter@example.com'])
     html = ('<style>a{}</style><p>This week</p>'
-            '<a href="https://example.org/paper?utm_source=mail">Agent research</a>'
+            '<a href="https://example.org/multi-agent-paper?utm_source=mail">Agent research</a>'
             '<a href="https://example.org/action/disable_email?token=x">Stop</a>'
             '<a href="https://t.co/abc">Unsubscribe</a>')
     payload = {**_tip_payload(), 'body-plain': '', 'body-html': html,
@@ -98,10 +98,10 @@ async def test_html_only_forward_end_to_end(client, monkeypatch, caplog):
         (item,) = (await session.execute(select(Item))).scalars().all()
         (mail,) = (await session.execute(select(ForwardedNewsletter))).scalars().all()
         assert result == {'submissions': 1, 'items': 1}
-        assert item.url == 'https://example.org/paper'
+        assert item.url == 'https://example.org/multi-agent-paper'
         assert item.published_at.replace(tzinfo=None).isoformat() == '2026-11-30T22:00:00'
         assert mail.body == '' and not item.maintainer_pick
-    assert looked_up == ['https://example.org/paper?utm_source=mail']
+    assert looked_up == ['https://example.org/multi-agent-paper?utm_source=mail']
 
 
 async def test_forward_without_candidate_is_visible(session):
