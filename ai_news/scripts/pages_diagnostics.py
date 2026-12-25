@@ -62,6 +62,11 @@ def add_selection_report(diagnostic, report, specs):
         if key in diagnostic['sources']:
             diagnostic['sources'][key].update({k: data[k] for k in
                 ('returned_after_date_filter', 'undated', 'item_statuses') if k in data})
+    for key, outcome in report.get('source_outcomes', {}).items():
+        if key in diagnostic['sources']:
+            diagnostic['sources'][key]['outcome'] = outcome
+    diagnostic['scout_checks'] = [{**row, 'url': public_url(row.get('url'))}
+                                  for row in report.get('scout_checks', [])]
     diagnostic['run_date'] = report.get('run_date')
     diagnostic['summary'].update({'candidates': len(rows), 'outcomes': dict(Counter(r['outcome'] for r in rows)),
                                   'selected': len(report.get('selected_items', [])),

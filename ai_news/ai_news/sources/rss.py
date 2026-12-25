@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 
 import feedparser
 
+from ai_news.anomalies import note_anomaly
 from ai_news.sources.base import (
     RawItem,
     SourceAdapter,
@@ -121,6 +122,9 @@ class RSSAdapter(SourceAdapter):
                 feed_url, timeout=_FETCH_TIMEOUT, user_agent=_USER_AGENT
             )
             items = await asyncio.to_thread(parse_feed, resp.content, source.key)
+            # HTTP 200 can carry a challenge or login page: not "no news".
+            if not items and not (await asyncio.to_thread(feedparser.parse, resp.content)).get("version"):
+                note_anomaly("fetch", f"source {source.key} returned no recognisable feed")
             items = filter_since(items, since)
             if (source.config or {}).get("multiagent_prefilter"):
                 items = [item for item in items if _MULTIAGENT_TERMS.search(
@@ -128,4 +132,5 @@ class RSSAdapter(SourceAdapter):
             return items
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("RSS fetch failed for %s (%s): %s", source.key, feed_url, exc_text(exc))
+            note_anomaly("fetch", f"source {source.key} failed: {type(exc).__name__}")
             return []

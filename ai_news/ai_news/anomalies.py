@@ -26,8 +26,10 @@ telemetry; pasting attacker-controlled content into them would break that.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import re
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
@@ -38,6 +40,23 @@ _MAX_ENTRIES = 40
 
 _entries: list[dict] = []
 _overflow = 0
+
+# The notes of one task (one source's fetch), so ingest can tell a failed
+# source from one that had nothing new.
+_captured: contextvars.ContextVar[list | None] = contextvars.ContextVar(
+    "anomaly_capture", default=None
+)
+
+
+@contextmanager
+def capture():
+    """Also collect the messages noted inside this block, in this task."""
+    notes: list[str] = []
+    token = _captured.set(notes)
+    try:
+        yield notes
+    finally:
+        _captured.reset(token)
 
 
 # Notes that mean the EDITION ITSELF is worse than a normal day's, as opposed
@@ -129,6 +148,8 @@ def note_anomaly(stage: str, message: str) -> None:
     Repeats of the same (stage, message) increment a count instead of
     stacking. Never raises — telemetry must not be able to break a run.
     """
+    if (notes := _captured.get()) is not None:
+        notes.append(f"{stage}: {message}")
     global _overflow
     try:
         for e in _entries:

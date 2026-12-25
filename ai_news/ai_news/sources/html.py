@@ -51,6 +51,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlparse
 
+from ai_news.anomalies import note_anomaly
 from ai_news.sources.base import (
     RawItem,
     SourceAdapter,
@@ -494,6 +495,9 @@ class HTMLAdapter(SourceAdapter):
                     source_key=source.key,
                     limit=limit,
                 )
+            # No card at all means a blocked or changed page, not "no news".
+            if not items:
+                note_anomaly("fetch", f"source {source.key} index had no parseable entry")
             # Opt-in and capped: only sources whose index omits article dates.
             try:
                 article_limit = max(0, min(int(cfg.get("article_metadata_limit", 0)), 12))
@@ -506,4 +510,5 @@ class HTMLAdapter(SourceAdapter):
             return filter_since(items, since)
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("HTML fetch failed for %s (%s): %s", source.key, index_url, exc_text(exc))
+            note_anomaly("fetch", f"source {source.key} failed: {type(exc).__name__}")
             return []

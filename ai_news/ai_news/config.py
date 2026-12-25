@@ -1165,6 +1165,9 @@ ISSUE_MAX_ITEMS = max(ISSUE_MIN_ITEMS, ISSUE_MAX_ITEMS)
 ISSUE_TARGET_ITEMS = min(ISSUE_MAX_ITEMS, max(ISSUE_MIN_ITEMS, ISSUE_TARGET_ITEMS))
 # Minimum relevance score (0-100) for an item to be eligible for the shortlist.
 RELEVANCE_THRESHOLD = int(os.getenv("RELEVANCE_THRESHOLD", "40"))
+
+# Read each web-scout link before its summary counts as evidence.
+SCOUT_VERIFY_URLS = os.getenv("SCOUT_VERIFY_URLS", "true").lower() not in ("0", "false")
 # How long (from fetched_at) a scored item stays a candidate — ONE standard for
 # every pool: assembly's news candidates, the reviewer's REJECTED STORIES
 # appendix, the Quick-Take pool, maintainer picks, and the
