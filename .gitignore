@@ -3,6 +3,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .venv
+.usage_outbox/
 .env
 
 ai_news/tests/fixtures/cached_sources/dev_run.sqlite*
