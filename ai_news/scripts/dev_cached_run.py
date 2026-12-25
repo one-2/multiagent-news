@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import sys
@@ -60,6 +61,19 @@ async def load_snapshots(keys, specs, cache_dir, *, refresh):
                     temp_path.unlink(missing_ok=True)
         snapshots[key] = path.read_bytes()
     return snapshots
+
+
+def _usage_by_stage(rows) -> list[dict]:
+    totals: dict[tuple, dict] = {}
+    for row in rows:
+        total = totals.setdefault((row.stage, row.model), {
+            "stage": row.stage, "model": row.model, "requests": 0,
+            "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0})
+        total["requests"] += 1
+        total["input_tokens"] += row.input_tokens
+        total["output_tokens"] += row.output_tokens
+        total["cost_usd"] += row.cost_usd
+    return [totals[key] for key in sorted(totals)]
 
 
 async def replay(args, keys, snapshots, specs, database_url):
@@ -239,6 +253,10 @@ async def replay(args, keys, snapshots, specs, database_url):
                          "score": item.relevance_score, "blurb": item.blurb}
                         for key, item in current
                     ],
+                    "usage_by_stage": _usage_by_stage(usage),
+                    # Two reports compare the same inputs only if these match.
+                    "manifest": {"snapshots_sha256": {
+                        key: hashlib.sha256(snapshots[key]).hexdigest() for key in keys}},
                     "candidates": [
                         {"id": str(item.id), "source": key, "title": item.title, "url": item.url,
                          "published_at": item.published_at.isoformat() if item.published_at else None,
