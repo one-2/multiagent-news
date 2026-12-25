@@ -149,3 +149,20 @@ def test_account_footer_wording_is_removed(line):
                  + ''.join(f'<p>{x}</p>' for x in ('https://example.org/paper', line)))
     for body in (f'https://example.org/paper\n{line}', html_only):
         assert scan_tip_urls(None, _extraction_body(body)) == kept
+
+
+@pytest.mark.parametrize('footer', [
+    '<a href="{u}">Click here to unsubscribe</a>',
+    'To unsubscribe, <a href="{u}">click here</a>.',
+    'Unsubscribe <a href="{u}">here</a>',
+    'you may unsubscribe by <a href="{u}">clicking here</a>',
+    '<a href="{u}">Click here</a> to unsubscribe.',
+])
+def test_account_html_links_are_removed(footer):
+    from ai_news.pipeline.newsletter_forwards import _extraction_body
+    html = ('<p><a href="https://example.org/paper">Agent research</a></p><p>'
+            + footer.format(u='https://t.co/x') + '</p>')
+    for plain in ('', 'https://example.org/paper'):
+        out = _extraction_body(f'{plain}\n\n--- HTML version ---\n{html}')
+        assert 'https://t.co/x' not in out
+        assert 'Agent research: https://example.org/paper' in out

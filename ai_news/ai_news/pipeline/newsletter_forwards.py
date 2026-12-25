@@ -42,10 +42,14 @@ def _is_account_url(url: str) -> bool:
         return True
 
 
+_HERE_TEXT = {"here", "click here", "clicking here", "this link"}
+
+
 class _NewsletterAnchors(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links = []
+        self.link_blocks = []  # per link, the number of its block in ``text``
         self.current = None
         self.text = []
         self.hidden = 0
@@ -78,6 +82,7 @@ class _NewsletterAnchors(HTMLParser):
         if tag.lower() == "a" and self.current is not None:
             href, text = self.current
             self.links.append((" ".join(text.split())[:150], href[:1000]))
+            self.link_blocks.append(self.text.count("\n"))
             self.current = None
 
 
@@ -86,7 +91,14 @@ def _account_links(body: str) -> set[str]:
     plain, _, html = body.partition("\n\n--- HTML version ---\n")
     parser = _NewsletterAnchors()
     parser.feed(html)
-    found = {url for text, url in parser.links if _ACCOUNT_TEXT.match(text)}
+    blocks = " ".join(parser.text).split("\n")
+    found = set()
+    for (text, url), block in zip(parser.links, parser.link_blocks):
+        if (_ACCOUNT_TEXT.match(text)
+                or len(text.split()) <= 6 and _ACCOUNT_WORDS.search(text)
+                or text.strip(" .,:!>").lower() in _HERE_TEXT
+                and _ACCOUNT_WORDS.search(blocks[block])):
+            found.add(url)
     label = False  # the line before is an account label without its own link
     for line in f"{plain}\n{parser.visible_text()}".splitlines():
         if not line.strip():
