@@ -4,6 +4,7 @@ import logging
 import re
 from datetime import datetime, timezone
 
+from ai_news.anomalies import note_anomaly
 from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, source_adapter, to_utc
 from ai_news.sources.rss import apply_prefilter
 
@@ -61,4 +62,5 @@ class HFPapersAdapter(SourceAdapter):
             return parse_daily_papers(response.content, source.key, since)
         except Exception as exc:
             logger.warning('Hugging Face Daily Papers fetch failed for %s: %s', source.key, type(exc).__name__)
+            note_anomaly("fetch", f"source {source.key} failed: {type(exc).__name__}")
             return []

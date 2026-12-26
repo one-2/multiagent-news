@@ -45,6 +45,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlencode, urlparse
 
 from ai_news import config
+from ai_news.anomalies import note_anomaly
 from ai_news.sources.base import (
     RawItem,
     SourceAdapter,
@@ -299,6 +300,9 @@ class HackerNewsAdapter(SourceAdapter):
         url = self._search_url(min_points, window_start, hits_per_page)
         try:
             resp = await get_with_retry(url, timeout=_FETCH_TIMEOUT, user_agent=_USER_AGENT)
+            payload = json.loads(resp.content)
+            if not isinstance(payload, dict) or not isinstance(payload.get("hits"), list):
+                raise ValueError("Hacker News response has no hits list")
             items = parse_search(resp.content, source.key)
             # Recency backstop (the API already filters, but a SQLite-roundtripped
             # cursor and the shared helper keep this robust), then keep the
@@ -325,4 +329,5 @@ class HackerNewsAdapter(SourceAdapter):
             return fresh[:max_items] + graced
         except Exception as exc:  # network / HTTP / parse error — skip this source
             logger.warning("Hacker News fetch failed for %s (%s): %s", source.key, url, exc_text(exc))
+            note_anomaly("fetch", f"source {source.key} failed: {type(exc).__name__}")
             return []
