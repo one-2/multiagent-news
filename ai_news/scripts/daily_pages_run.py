@@ -4,8 +4,10 @@ import argparse
 import asyncio
 import json
 import os
+import sqlite3
 import sys
 import tempfile
+import uuid
 import feedparser
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +25,7 @@ os.environ.update({
     'AI_ASSEMBLY_WEB_SEARCH': '0', 'AI_SCORING_USE_BATCH': '0',
 })
 
+from ai_news.llm import outbox  # noqa: E402
 from ai_news.sources.base import get_with_retry  # noqa: E402
 from ai_news.sources.seed import SEED_SOURCES  # noqa: E402
 from dev_cached_run import replay, source_url as snapshot_url  # noqa: E402
@@ -61,6 +64,27 @@ def validate_snapshot(spec, content):
 
 class InvalidFeedResponse(ValueError):
     """Successful HTTP response did not contain a recognizable feed."""
+
+
+def recorded_usage(database, database_url):
+    """Model spend of a run that raised: ledger rows plus journalled records.
+
+    The database and the usage outbox do not outlive the runner, so the
+    diagnostics file is the only record of this spend.
+    """
+    costs = {}
+    try:
+        connection = sqlite3.connect(f'file:{database}?mode=ro', uri=True)
+        try:
+            for record_id, cost in connection.execute('SELECT id, cost_usd FROM llm_usage'):
+                costs[uuid.UUID(record_id)] = cost
+        finally:
+            connection.close()
+    except (sqlite3.Error, ValueError):
+        print('Could not read the usage ledger', file=sys.stderr)
+    for record in outbox.pending(database_url):
+        costs[record['id']] = record['cost_usd']
+    return {'recorded_cost_usd': round(sum(costs.values()), 6), 'usage_records': len(costs)}
 
 
 async def main():
@@ -103,15 +127,21 @@ async def main():
         diagnostic['publish_status'] = 'blocked_insufficient_source_coverage'
         args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit('Too many sources unavailable; preserving the existing edition')
-    try:
-        with tempfile.TemporaryDirectory(prefix='ai-news-pages-') as td:
+    with tempfile.TemporaryDirectory(prefix='ai-news-pages-') as td:
+        database = Path(td) / 'run.sqlite'
+        database_url = f'sqlite+aiosqlite:///{database}'
+        try:
             report = await replay(SimpleNamespace(live=True, lookback_days=3, history_dir=args.history_dir),
-                                  keys, snapshots, specs, f'sqlite+aiosqlite:///{Path(td) / "run.sqlite"}')
-    except Exception as exc:
-        diagnostic['publish_status'] = 'processing_failed'
-        diagnostic['error_type'] = type(exc).__name__
-        args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
-        raise
+                                  keys, snapshots, specs, database_url)
+        except Exception as exc:
+            diagnostic['publish_status'] = 'processing_failed'
+            diagnostic['error_type'] = type(exc).__name__
+            usage = recorded_usage(database, database_url)
+            diagnostic['summary'].update(usage)
+            args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
+            print(f"Recorded model cost before the failure: ${usage['recorded_cost_usd']:.4f}; "
+                  f"usage records: {usage['usage_records']}", file=sys.stderr)
+            raise
     add_selection_report(diagnostic, report, specs)
     args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     print(f"Recorded model cost: ${report['recorded_cost_usd']:.4f}; usage records: {report['usage_records']}", file=sys.stderr)
