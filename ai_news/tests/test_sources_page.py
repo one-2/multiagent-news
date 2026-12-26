@@ -190,7 +190,7 @@ def test_seed_list_integrity():
             assert spec.get("url"), spec["key"]
             # every html row scopes what counts as a post — and compiles
             if cfg.get("index_format"):
-                assert cfg["index_format"] in {"apollo", "palisade", "transluce"}, spec["key"]
+                assert cfg["index_format"] in {"apollo", "iiia", "palisade", "transluce"}, spec["key"]
             else:
                 assert cfg.get("link_pattern"), spec["key"]
                 re.compile(cfg["link_pattern"])

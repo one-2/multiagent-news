@@ -85,6 +85,11 @@ SEED_SOURCES: list[dict] = [
     {"key": "aaai", "name": "AAAI", "type": SourceType.RSS,
      "url": "https://aaai.org/", "category": CATEGORY_ORGS,
      "config": {"feed_url": "https://aaai.org/feed/", "multiagent_prefilter": True}},
+    # Institute-wide news (no feed, no group page with dates); the scope filter
+    # keeps the multi-agent cards.
+    {"key": "iiia_csic", "name": "IIIA-CSIC (Artificial Intelligence Research Institute)", "type": SourceType.HTML,
+     "url": "https://www.iiia.csic.es/en-us/news-events/news/", "category": CATEGORY_ORGS,
+     "config": {"index_format": "iiia", "limit": 20}},
     {"key": "swarmchase", "name": "swarmcha.se", "type": SourceType.HTML,
      "url": "https://swarmcha.se/", "category": CATEGORY_ORGS,
      "config": {"link_pattern": r"^/posts/[\w-]+/?$", "limit": 10}},
@@ -358,7 +363,7 @@ _SOURCE_PUBLICATION_TYPES = {
     "preprint": {"arxiv_ma", "arxiv_multiagent", "hf_papers", "las_new_papers"},
     "software_release": {"farama_pettingzoo", "flair_jaxmarl", "prorok_vmas", "ntu_pysaga", "agents_epymarl", "open_spiel", "bytedance_deerflow", "kimi_code"},
     "blog_post": {"anthropic_engineering", "ntu_agents_lab", "swarmchase", "palaestra", "andonlabs", "cooperative_ai", "bair_blog", "huggingface_blog", "crewai_blog", "microsoft_autogen", "google_ai_blog", "lesswrong_top", "lesswrong_30", "lesswrong_recent","nvidia_developer", "qwen_blog", "simonwillison", "thezvi"},
-    "news_article": {"mit_ai_news", "venturebeat_ai", "transformer"},
+    "news_article": {"iiia_csic", "mit_ai_news", "venturebeat_ai", "transformer"},
     "podcast": {"dwarkesh"},
 }
 _PUBLICATION_TYPES_BY_KEY = {key: kind for kind, keys in _SOURCE_PUBLICATION_TYPES.items() for key in keys}
