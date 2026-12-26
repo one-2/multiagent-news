@@ -486,6 +486,9 @@ class HTMLAdapter(SourceAdapter):
             elif cfg.get("index_format") == "palisade":
                 from ai_news.sources.palisade_index import parse_palisade
                 items = await asyncio.to_thread(parse_palisade, content, source_key=source.key, limit=limit)
+            elif cfg.get("index_format") == "iiia":
+                from ai_news.sources.iiia_index import parse_iiia
+                items = await asyncio.to_thread(parse_iiia, content, source_key=source.key, limit=limit)
             else:
                 items = await asyncio.to_thread(
                     parse_index,
