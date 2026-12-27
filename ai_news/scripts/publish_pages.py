@@ -15,6 +15,25 @@ import xml.etree.ElementTree as ET
 BASE = 'https://www.stelliott.online/multiagent-news'
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from ai_news.abstracts import arxiv_id, fetch_abstracts  # noqa: E402
+
+
+def add_abstracts(archive, fetch):
+    """Set 'abstract' on each arXiv story that has none; return the changed editions."""
+    missing = [(issue, story, arxiv_id(story['url'])) for issue in archive
+               for story in issue['selected_items'] if not story.get('abstract') and arxiv_id(story['url'])]
+    found = fetch(sorted({paper for _, _, paper in missing})) if missing else {}
+    changed = {}
+    for issue, story, paper in missing:
+        if paper in found:
+            story['abstract'] = found[paper]
+            changed[issue['run_date']] = issue
+    return list(changed.values())
+
+
+def story_text(story):
+    return story.get('abstract') or story['blurb']
+
 
 def source_catalog():
     from ai_news.sources.seed import SEED_SOURCES
@@ -70,6 +89,8 @@ def clean_report(report):
                       'source_name': str(item.get('source_name') or ''),
                       'publication_type': str(item.get('publication_type') or ''),
                       'venue': str(item.get('venue') or '')})
+        if item.get('abstract'):
+            items[-1]['abstract'] = str(item['abstract'])
     if not items:
         raise ValueError('empty edition is not publishable')
     catalog = source_catalog()
@@ -86,13 +107,15 @@ def page(report, archive, *, nested=False):
     stories = []
     catalog = source_catalog()
     for i, item in enumerate(report['selected_items'], 1):
-        url, title, text = e(_url(item['url']), quote=True), e(item['title']), e(item['blurb'])
+        url, title, text = e(_url(item['url']), quote=True), e(item['title']), e(story_text(item))
+        # The site copy reads this mark: an abstract is quoted text, not ours.
+        mark = ' data-abstract' if item.get('abstract') else ''
         stories.append(f'<article class="story"><div class="num">{i:02}</div><div>'
                        f'<p class="label">{e(source_label(item, catalog))}</p><h2><a href="{url}">{title}</a></h2>'
-                       f'<p class="body">{text}</p><a class="source" href="{url}">Read the source ↗</a></div></article>')
+                       f'<p class="body"{mark}>{text}</p><a class="source" href="{url}">Read the source ↗</a></div></article>')
     archives = ''.join(f'<li><a href="{prefix}editions/{e(x["run_date"])}.html">'
                        f'{e(x["run_date"])} — {e(x["subject"])}</a></li>' for x in archive)
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="A digest of multi-agent AI research and developments."><link rel="alternate" type="application/rss+xml" title="Multi-Agent News RSS" href="{prefix}feed.xml"><link rel="stylesheet" href="{prefix}site.css"><script src="{prefix}theme.js"></script><title>Multi-Agent News — {e(display)}</title></head><body><div class="wrap"><header class="mast"><a class="brand" href="{prefix}index.html">Multi-Agent News</a><div class="mast-actions"><a class="tag" href="{prefix}feed.xml">Subscribe via RSS ↗</a><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" hidden>Dark mode</button></div></header><main><section class="hero"><div class="eyebrow">{e(display)} · AI-generated edition</div><h1>What happens when<br>agents work together?</h1><p class="lede">Research and developments in multi-agent AI: how agents cooperate, compete, communicate and scale.</p><div class="meta"><span><strong>{len(stories)} stories</strong></span><span>Generated from public sources</span></div></section><div class="intro"><p>THE EDITION</p><p>Research claims are attributed to their authors.</p></div>{''.join(stories)}<section><h2>Past editions</h2><ul>{archives}</ul></section></main><footer><p>Research summaries are AI-generated and may contain mistakes. Follow the source links to check the original work.</p><p><a href="{prefix}feed.xml">RSS feed</a> · <a href="https://github.com/one-2/multiagent-news">View the project on GitHub ↗</a></p></footer></div></body></html>'''
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="A digest of multi-agent AI research and developments."><link rel="alternate" type="application/rss+xml" title="Multi-Agent News RSS" href="{prefix}feed.xml"><link rel="stylesheet" href="{prefix}site.css"><script src="{prefix}theme.js"></script><title>Multi-Agent News — {e(display)}</title></head><body><div class="wrap"><header class="mast"><a class="brand" href="{prefix}index.html">Multi-Agent News</a><div class="mast-actions"><a class="tag" href="{prefix}feed.xml">Subscribe via RSS ↗</a><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" hidden>Dark mode</button></div></header><main><section class="hero"><div class="eyebrow">{e(display)} · AI-generated edition</div><h1>What happens when<br>agents work together?</h1><p class="lede">Research and developments in multi-agent AI: how agents cooperate, compete, communicate and scale.</p><div class="meta"><span><strong>{len(stories)} stories</strong></span><span>Generated from public sources</span></div></section><div class="intro"><p>THE EDITION</p><p>Research claims are attributed to their authors.</p></div>{''.join(stories)}<section><h2>Past editions</h2><ul>{archives}</ul></section></main><footer><p>A paper abstract is the text of its authors. Other summaries are AI-generated and may contain mistakes. Follow the source links to check the original work.</p><p><a href="{prefix}feed.xml">RSS feed</a> · <a href="https://github.com/one-2/multiagent-news">View the project on GitHub ↗</a></p></footer></div></body></html>'''
 
 
 def build_feed(archive, base_url):
@@ -114,17 +137,19 @@ def build_feed(archive, base_url):
         ET.SubElement(item, 'pubDate').text = format_datetime(start.astimezone(timezone.utc), usegmt=True)
         ET.SubElement(item, 'description').text = ''.join(
             f'<h2><a href="{html.escape(_url(story["url"]), quote=True)}">{html.escape(story["title"])}</a></h2>'
-            f'<p>{html.escape(story["blurb"])}</p>' for story in report['selected_items'])
+            f'<p>{html.escape(story_text(story))}</p>' for story in report['selected_items'])
     return ET.tostring(rss, encoding='utf-8', xml_declaration=True)
 
 
-def publish(report_path: Path, site: Path, base_url=BASE):
+def publish(report_path: Path, site: Path, base_url=BASE, fetch=fetch_abstracts):
     report = clean_report(json.loads(report_path.read_text(encoding='utf-8')))
     editions = site / 'editions'
     editions.mkdir(parents=True, exist_ok=True)
     (editions / f"{report['run_date']}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf-8')
     archive = sorted((clean_report(json.loads(p.read_text(encoding='utf-8'))) for p in editions.glob('*.json')),
                      key=lambda x: x['run_date'], reverse=True)
+    for issue in add_abstracts(archive, fetch):
+        (editions / f"{issue['run_date']}.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False), encoding='utf-8')
     for issue in archive:
         (editions / f"{issue['run_date']}.html").write_text(page(issue, archive, nested=True), encoding='utf-8')
     (site / 'index.html').write_text(page(archive[0], archive), encoding='utf-8')

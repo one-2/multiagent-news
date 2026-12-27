@@ -12,6 +12,7 @@ stops resurfacing in the pool and the reviewer's REJECTED STORIES appendix.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -22,7 +23,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from ai_news import config
+from ai_news import abstracts, config
 from ai_news.anomalies import note_anomaly
 from ai_news.llm import get_provider
 from ai_news.llm.provider import (
@@ -92,6 +93,11 @@ def _titled_by_its_own_text(item: Item) -> bool:
         return True
     stem = title.removesuffix("…").rstrip()
     return bool(stem) and " ".join((item.summary or "").split()).startswith(stem)
+
+
+def _stored_abstract(item: Item) -> str | None:
+    source = item.source
+    return abstracts.stored_abstract(source.key if source else None, item.url, item.summary)
 
 
 def needs_headline(item: Item) -> bool:
@@ -1677,6 +1683,17 @@ async def assemble_issue(
     # Where a recent edition already put each candidate's page in front of
     # readers — as a story, or a link inside one — for its `seen:` line.
     seen_index = await appearance_index(session)
+    # A paper found elsewhere (Hacker News, a search) holds no abstract: ask
+    # arXiv, so the editor writes no summary for it either.
+    missing = sorted({
+        paper for it in (*candidate_items, *quick_items)
+        if not _stored_abstract(it) and (paper := abstracts.arxiv_id(it.url))
+    })
+    fetched = await asyncio.to_thread(abstracts.fetch_abstracts, missing) if missing else {}
+
+    def abstract_of(item: Item) -> str | None:
+        return _stored_abstract(item) or fetched.get(abstracts.arxiv_id(item.url))
+
     candidates = [
         AssembleCandidate(
             item_id=str(it.id), title=it.title, url=it.url, summary=it.summary or "",
@@ -1689,6 +1706,7 @@ async def assemble_issue(
             engagement=it.engagement,
             url_titled=needs_headline(it),
             seen=seen_payload(seen_index, it.url),
+            has_abstract=abstract_of(it) is not None,
         )
         for it in candidate_items
     ]
@@ -1853,10 +1871,13 @@ async def assemble_issue(
         placed_titles.append(item.title or "")
         item.issue_id = issue.id
         item.position = position
-        item.blurb = chosen.blurb or item.relevance_reason
+        abstract = abstract_of(item)
+        # ``blurb`` is our own prose: later prompts read it unfenced. An
+        # abstract is a paper author's text, so it never goes there.
+        item.blurb = None if abstract else chosen.blurb or item.relevance_reason
         # Spans travel with the text: they are meaningful only against the
-        # editor's own blurb, so the relevance_reason fallback stores none.
-        item.blurb_spans = (chosen.blurb_spans or None) if chosen.blurb else None
+        # editor's own blurb, so an abstract or a fallback stores none.
+        item.blurb_spans = (chosen.blurb_spans or None) if chosen.blurb and not abstract else None
         item.recommended = chosen.recommended
         item.status = ItemStatus.INCLUDED
         placed.add(str(item.id))
@@ -1866,6 +1887,8 @@ async def assemble_issue(
             "url": item.url,
             "source_name": item.effective_source_name,
             "blurb": item.blurb,
+            # Third-party text for the published page. No prompt reads this key.
+            "abstract": abstract,
             "recommended": item.recommended,
             "position": position,
         })

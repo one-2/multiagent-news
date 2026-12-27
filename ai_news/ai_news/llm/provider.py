@@ -435,6 +435,8 @@ class AssembleCandidate:
     # ``{"kind", "date", "title"}`` from ``assemble.appearance_index`` — or
     # None. Rendered as the candidate's ``seen:`` line (2026-10-25).
     seen: dict | None = None
+    # Readers see the paper's stored abstract, so the editor writes no blurb.
+    has_abstract: bool = False
 
 
 @dataclass
@@ -6613,7 +6615,7 @@ class ClaudeProvider(LLMProvider):
              "relevance_reason": c.relevance_reason, "categories": c.categories,
              "published": c.published, "maintainer_pick": c.maintainer_pick,
              "engagement": c.engagement, "url_titled": c.url_titled,
-             "seen": c.seen}
+             "seen": c.seen, "has_abstract": c.has_abstract}
             for c in candidates
         ]
         quick_payload = [
