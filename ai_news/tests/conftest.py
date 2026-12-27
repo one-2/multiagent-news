@@ -12,7 +12,7 @@ import asyncio
 import pytest
 import pytest_asyncio
 
-from ai_news import config, db
+from ai_news import abstracts, config, db
 from ai_news.llm.provider import reset_provider
 
 
@@ -31,6 +31,8 @@ def _hermetic_llm(monkeypatch, tmp_path):
     log instead of hitting the live Mailgun API.
     """
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", None, raising=False)
+    # Assembly asks arXiv for missing abstracts; the tests of that set a fake.
+    monkeypatch.setattr(abstracts, "fetch_abstracts", lambda ids: {})
     monkeypatch.setattr(config, "LLM_USAGE_OUTBOX_DIR", str(tmp_path / "usage_outbox"))
     monkeypatch.setattr(config, "MANIFOLD_ENABLED", False, raising=False)
     monkeypatch.setattr(config, "X_API_BEARER_TOKEN", None, raising=False)

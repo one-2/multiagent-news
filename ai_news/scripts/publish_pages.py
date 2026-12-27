@@ -3,60 +3,26 @@
 from __future__ import annotations
 import argparse
 import html
-import http.client
 import json
 import shutil
 import sys
-import urllib.request
 from datetime import date, datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 BASE = 'https://www.stelliott.online/multiagent-news'
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-
-def fetch_abstracts(ids):
-    """{arXiv id: abstract} from the free arXiv metadata API.
-
-    A failed request prints a warning and returns nothing: the edition keeps
-    its current text and the next run asks again.
-    """
-    query = urlencode({'id_list': ','.join(ids), 'max_results': len(ids)})
-    request = urllib.request.Request(f'https://export.arxiv.org/api/query?{query}',
-                                     headers={'User-Agent': 'multiagent-news-pages/1.0'})
-    try:
-        with urllib.request.urlopen(request, timeout=30) as reply:
-            return parse_abstracts(reply.read(5_000_000))
-    except (OSError, http.client.HTTPException, ET.ParseError) as error:
-        print(f'arXiv abstracts not fetched: {type(error).__name__}', file=sys.stderr)
-        return {}
-
-
-def parse_abstracts(content):
-    """{arXiv id: abstract} from an arXiv Atom reply."""
-    from ai_news.abstracts import arxiv_id
-    atom = '{http://www.w3.org/2005/Atom}'
-    found = {}
-    for entry in ET.fromstring(content).iter(f'{atom}entry'):
-        paper = arxiv_id(entry.findtext(f'{atom}id'))
-        abstract = ' '.join((entry.findtext(f'{atom}summary') or '').split())
-        if paper and abstract:
-            found[paper] = abstract[:5000]
-    return found
+from ai_news.abstracts import arxiv_id, fetch_abstracts  # noqa: E402
 
 
 def add_abstracts(archive, fetch):
     """Set 'abstract' on each arXiv story that has none; return the changed editions."""
-    from ai_news.abstracts import arxiv_id
     missing = [(issue, story, arxiv_id(story['url'])) for issue in archive
                for story in issue['selected_items'] if not story.get('abstract') and arxiv_id(story['url'])]
-    ids = sorted({paper for _, _, paper in missing})
-    found = {}
-    for start in range(0, len(ids), 100):
-        found.update(fetch(ids[start:start + 100]))
+    found = fetch(sorted({paper for _, _, paper in missing})) if missing else {}
     changed = {}
     for issue, story, paper in missing:
         if paper in found:
@@ -142,9 +108,11 @@ def page(report, archive, *, nested=False):
     catalog = source_catalog()
     for i, item in enumerate(report['selected_items'], 1):
         url, title, text = e(_url(item['url']), quote=True), e(item['title']), e(story_text(item))
+        # The site copy reads this mark: an abstract is quoted text, not ours.
+        mark = ' data-abstract' if item.get('abstract') else ''
         stories.append(f'<article class="story"><div class="num">{i:02}</div><div>'
                        f'<p class="label">{e(source_label(item, catalog))}</p><h2><a href="{url}">{title}</a></h2>'
-                       f'<p class="body">{text}</p><a class="source" href="{url}">Read the source ↗</a></div></article>')
+                       f'<p class="body"{mark}>{text}</p><a class="source" href="{url}">Read the source ↗</a></div></article>')
     archives = ''.join(f'<li><a href="{prefix}editions/{e(x["run_date"])}.html">'
                        f'{e(x["run_date"])} — {e(x["subject"])}</a></li>' for x in archive)
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="A digest of multi-agent AI research and developments."><link rel="alternate" type="application/rss+xml" title="Multi-Agent News RSS" href="{prefix}feed.xml"><link rel="stylesheet" href="{prefix}site.css"><script src="{prefix}theme.js"></script><title>Multi-Agent News — {e(display)}</title></head><body><div class="wrap"><header class="mast"><a class="brand" href="{prefix}index.html">Multi-Agent News</a><div class="mast-actions"><a class="tag" href="{prefix}feed.xml">Subscribe via RSS ↗</a><button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" hidden>Dark mode</button></div></header><main><section class="hero"><div class="eyebrow">{e(display)} · AI-generated edition</div><h1>What happens when<br>agents work together?</h1><p class="lede">Research and developments in multi-agent AI: how agents cooperate, compete, communicate and scale.</p><div class="meta"><span><strong>{len(stories)} stories</strong></span><span>Generated from public sources</span></div></section><div class="intro"><p>THE EDITION</p><p>Research claims are attributed to their authors.</p></div>{''.join(stories)}<section><h2>Past editions</h2><ul>{archives}</ul></section></main><footer><p>A paper abstract is the text of its authors. Other summaries are AI-generated and may contain mistakes. Follow the source links to check the original work.</p><p><a href="{prefix}feed.xml">RSS feed</a> · <a href="https://github.com/one-2/multiagent-news">View the project on GitHub ↗</a></p></footer></div></body></html>'''

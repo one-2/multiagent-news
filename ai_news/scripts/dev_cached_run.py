@@ -224,6 +224,8 @@ async def replay(args, keys, snapshots, specs, database_url):
                 issue = await session.get(Issue, __import__("uuid").UUID(summary.issue_id)) if summary.issue_id else None
                 current = [(key, item) for key, item in rows if issue and item.issue_id == issue.id]
                 current.sort(key=lambda pair: pair[1].position if pair[1].position is not None else 99999)
+                drafted = (issue.draft_snapshot or {}).get("items", []) if issue else []
+                abstract_urls = {row["url"] for row in drafted if row.get("abstract")}
                 return {
                     **summary.as_dict(),
                     "source_outcomes": dict(source_outcomes),
@@ -250,7 +252,8 @@ async def replay(args, keys, snapshots, specs, database_url):
                          "publication_type": specs.get(key, {}).get("publication_type", ""),
                          "title": item.title, "url": item.url,
                          "published_at": item.published_at.isoformat() if item.published_at else None,
-                         "score": item.relevance_score, "blurb": item.blurb}
+                         "score": item.relevance_score, "blurb": item.blurb,
+                         **({"abstract": item.blurb} if item.url in abstract_urls else {})}
                         for key, item in current
                     ],
                     "usage_by_stage": _usage_by_stage(usage),

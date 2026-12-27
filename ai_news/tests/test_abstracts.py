@@ -1,9 +1,12 @@
 import json
 import urllib.request
 
-from ai_news.abstracts import arxiv_id, stored_abstract
+import pytest
+
+from ai_news import abstracts
+from ai_news.abstracts import arxiv_id, fetch_abstracts, parse_abstracts, stored_abstract
 from ai_news.llm import prompts
-from scripts.publish_pages import fetch_abstracts, parse_abstracts, publish
+from scripts.publish_pages import publish
 
 URL = "https://arxiv.org/abs/2612.31265"
 
@@ -53,7 +56,8 @@ def test_publish_shows_escaped_abstracts_in_old_and_new_editions(tmp_path):
         publish(path, site, fetch=fetch)
 
     publish_day("2026-12-19", lambda ids: {})
-    assert "machine summary" in (site / "editions/2026-12-19.html").read_text()
+    first = (site / "editions/2026-12-19.html").read_text()
+    assert "machine summary" in first and "data-abstract" not in first  # a kept summary has no mark
 
     def fetch(ids):
         asked.append(ids)
@@ -65,7 +69,9 @@ def test_publish_shows_escaped_abstracts_in_old_and_new_editions(tmp_path):
         text = (site / name).read_text()
         assert "<script>alert" not in text and "machine summary" not in text
         assert "post summary" in text and "abstract" in text
-    assert "&lt;script&gt;" in (site / "index.html").read_text()
+    index = (site / "index.html").read_text()
+    assert '<p class="body" data-abstract>&lt;script&gt;' in index
+    assert index.count("data-abstract") == 1  # not on the post
 
     # A stored abstract is not asked for again.
     publish_day("2026-12-20", fetch)
@@ -74,7 +80,7 @@ def test_publish_shows_escaped_abstracts_in_old_and_new_editions(tmp_path):
     assert len(asked) == 2  # only the story of the rewritten report
 
 
-async def test_assembly_stores_the_abstract_and_marks_the_candidate(session):
+async def test_assembly_stores_the_abstract_and_marks_the_candidate(session, monkeypatch):
     from datetime import datetime, timezone
 
     from sqlalchemy import select
@@ -88,6 +94,15 @@ async def test_assembly_stores_the_abstract_and_marks_the_candidate(session):
             self.marks = {c.title: c.has_abstract for c in candidates}
             return await super().assemble(candidates, *args, **kwargs)
 
+    asked = []
+
+    def fetch(ids):
+        asked.append(ids)
+        return {"2612.40000": "The abstract from arXiv."}
+
+    monkeypatch.setattr(abstracts, "fetch_abstracts", fetch)
+    hn = "https://arxiv.org/abs/2612.40000"
+    lost = "https://arxiv.org/abs/2612.40001"
     source = Source(key="arxiv_ma", name="arXiv", type="rss", config={})
     session.add(source)
     await session.flush()
@@ -97,13 +112,29 @@ async def test_assembly_stores_the_abstract_and_marks_the_candidate(session):
         Item(url=URL, title="Paper on agent teams", summary="The abstract of the paper.",
              source_id=source.id, **common),
         Item(url="https://example.org/a", title="A post on agent swarms", summary="Post text.", **common),
+        Item(url=hn, title="Markets of agents", summary="A link line.", **common),
+        Item(url=lost, title="Negotiating robot fleets", summary="Another line.", **common),
     ])
     await session.commit()
     provider = Recording()
-    await assemble_issue(session, provider=provider)
+    issue = await assemble_issue(session, provider=provider, target=4)
     await session.commit()
 
-    assert provider.marks == {"Paper on agent teams": True, "A post on agent swarms": False}
+    assert asked == [["2612.40000", "2612.40001"]]
+    assert provider.marks == {"Paper on agent teams": True, "A post on agent swarms": False,
+                              "Markets of agents": True, "Negotiating robot fleets": False}
     stored = dict((await session.execute(select(Item.url, Item.blurb))).all())
     assert stored[URL] == "The abstract of the paper."
+    assert stored[hn] == "The abstract from arXiv."
+    assert stored[lost] and stored[lost] != stored[hn]  # no abstract: the editor's text
     assert stored["https://example.org/a"] != stored[URL]
+    marks = {row["url"]: row["abstract"] for row in issue.draft_snapshot["items"]}
+    assert marks == {URL: True, hn: True, lost: False, "https://example.org/a": False}
+
+
+def test_an_abstract_from_assembly_is_marked_without_a_request(tmp_path):
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps({"run_date": "2026-12-20", "selected_items": [
+        {"title": "Paper", "url": URL, "blurb": "Abstract.", "abstract": "Abstract."}]}))
+    publish(path, tmp_path / "site", fetch=lambda ids: pytest.fail("no request expected"))
+    assert '<p class="body" data-abstract>Abstract.</p>' in (tmp_path / "site/index.html").read_text()
