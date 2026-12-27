@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ai_news import config
+from ai_news.abstracts import stored_abstract
 from ai_news.anomalies import note_anomaly
 from ai_news.llm import get_provider
 from ai_news.llm.provider import (
@@ -92,6 +93,11 @@ def _titled_by_its_own_text(item: Item) -> bool:
         return True
     stem = title.removesuffix("…").rstrip()
     return bool(stem) and " ".join((item.summary or "").split()).startswith(stem)
+
+
+def _abstract_of(item: Item) -> str | None:
+    source = item.source
+    return stored_abstract(source.key if source else None, item.url, item.summary)
 
 
 def needs_headline(item: Item) -> bool:
@@ -1689,6 +1695,7 @@ async def assemble_issue(
             engagement=it.engagement,
             url_titled=needs_headline(it),
             seen=seen_payload(seen_index, it.url),
+            has_abstract=_abstract_of(it) is not None,
         )
         for it in candidate_items
     ]
@@ -1853,10 +1860,11 @@ async def assemble_issue(
         placed_titles.append(item.title or "")
         item.issue_id = issue.id
         item.position = position
-        item.blurb = chosen.blurb or item.relevance_reason
+        abstract = _abstract_of(item)
+        item.blurb = abstract or chosen.blurb or item.relevance_reason
         # Spans travel with the text: they are meaningful only against the
-        # editor's own blurb, so the relevance_reason fallback stores none.
-        item.blurb_spans = (chosen.blurb_spans or None) if chosen.blurb else None
+        # editor's own blurb, so an abstract or a fallback stores none.
+        item.blurb_spans = (chosen.blurb_spans or None) if chosen.blurb and not abstract else None
         item.recommended = chosen.recommended
         item.status = ItemStatus.INCLUDED
         placed.add(str(item.id))

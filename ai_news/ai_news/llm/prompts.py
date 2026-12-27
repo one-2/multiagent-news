@@ -791,7 +791,9 @@ new theoretical multi-agent risks from observed real-world results; both can \
 be relevant if the theory is concrete and the limitation is stated. \
 Never select a story merely to reach a minimum.
 
-4. For each kept item write a "blurb": a short paragraph stating what \
+4. A candidate marked "blurb: not needed" is a paper whose abstract readers \
+see: return "blurb": "" for it. For each other kept item write a "blurb": a \
+short paragraph stating what \
 happened and why it is significant — under about 150 words, in plain \
 sentences that each make one point. The hard limit is \
 1,200 characters and the digest cuts a longer blurb short, so write to the \
@@ -3227,12 +3229,15 @@ def format_assembly_user_prompt(
         # Our own sanitised numbers (see _signals_line) — outside the fences.
         sig = _signals_line(c.get("engagement"))
         sig_line = f"signals: {sig}\n" if sig else ""
+        # Our own flag, outside the fences.
+        no_blurb = 'blurb: not needed — return "blurb": ""\n' if c.get("has_abstract") else ""
         cand_lines.append(
             f"---\nitem_id: {c['item_id']}\n"
             f"score: {c.get('relevance_score')}\n"
             f"{pick}"
             f"{_seen_line(c.get('seen'))}"
             f"{sig_line}"
+            f"{no_blurb}"
             f"published: {published}\n"
             f"source: {_fence(c.get('source_name', ''), limit=200)}\n"
             f"title: {_title_field(c)}\n"
