@@ -186,7 +186,10 @@ async def replay(args, keys, snapshots, specs, database_url):
                             continue
                         seen_urls.add(url)
                         session.add(Item(url=url, title=(row.get("title") or url)[:2000],
-                                         blurb=row.get("blurb") or "", position=position,
+                                         # An abstract is third-party text and prompts
+                                         # read a blurb as ours: load none.
+                                         blurb="" if row.get("abstract") else row.get("blurb") or "",
+                                         position=position,
                                          issue_id=issue.id, status=ItemStatus.INCLUDED, categories={}))
                 await session.flush()
             sources = (await session.execute(select(Source))).scalars().all()
@@ -225,7 +228,7 @@ async def replay(args, keys, snapshots, specs, database_url):
                 current = [(key, item) for key, item in rows if issue and item.issue_id == issue.id]
                 current.sort(key=lambda pair: pair[1].position if pair[1].position is not None else 99999)
                 drafted = (issue.draft_snapshot or {}).get("items", []) if issue else []
-                abstract_urls = {row["url"] for row in drafted if row.get("abstract")}
+                abstracts = {row["url"]: row["abstract"] for row in drafted if row.get("abstract")}
                 return {
                     **summary.as_dict(),
                     "source_outcomes": dict(source_outcomes),
@@ -252,8 +255,9 @@ async def replay(args, keys, snapshots, specs, database_url):
                          "publication_type": specs.get(key, {}).get("publication_type", ""),
                          "title": item.title, "url": item.url,
                          "published_at": item.published_at.isoformat() if item.published_at else None,
-                         "score": item.relevance_score, "blurb": item.blurb,
-                         **({"abstract": item.blurb} if item.url in abstract_urls else {})}
+                         "score": item.relevance_score,
+                         "blurb": abstracts.get(item.url) or item.blurb,
+                         **({"abstract": abstracts[item.url]} if item.url in abstracts else {})}
                         for key, item in current
                     ],
                     "usage_by_stage": _usage_by_stage(usage),

@@ -1872,7 +1872,9 @@ async def assemble_issue(
         item.issue_id = issue.id
         item.position = position
         abstract = abstract_of(item)
-        item.blurb = abstract or chosen.blurb or item.relevance_reason
+        # ``blurb`` is our own prose: later prompts read it unfenced. An
+        # abstract is a paper author's text, so it never goes there.
+        item.blurb = None if abstract else chosen.blurb or item.relevance_reason
         # Spans travel with the text: they are meaningful only against the
         # editor's own blurb, so an abstract or a fallback stores none.
         item.blurb_spans = (chosen.blurb_spans or None) if chosen.blurb and not abstract else None
@@ -1885,8 +1887,8 @@ async def assemble_issue(
             "url": item.url,
             "source_name": item.effective_source_name,
             "blurb": item.blurb,
-            # The blurb is the paper's own abstract: published pages mark it.
-            "abstract": abstract is not None,
+            # Third-party text for the published page. No prompt reads this key.
+            "abstract": abstract,
             "recommended": item.recommended,
             "position": position,
         })
