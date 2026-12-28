@@ -145,16 +145,19 @@ async def main():
     add_selection_report(diagnostic, report, specs)
     args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     print(f"Recorded model cost: ${report['recorded_cost_usd']:.4f}; usage records: {report['usage_records']}", file=sys.stderr)
-    if report['stub_assembled'] or not report['selected_items']:
-        diagnostic['publish_status'] = 'blocked_fallback_or_empty'
+    if report['stub_assembled']:
+        diagnostic['publish_status'] = 'blocked_fallback'
         args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
-        raise SystemExit('No suitable editor-selected stories; preserving the existing edition')
+        raise SystemExit('The editor fell back to a stub; preserving the existing edition')
     unscored = sum(1 for item in report['candidates'] if item['status'] == 'new')
     if unscored:
         diagnostic['publish_status'] = 'blocked_unscored_candidates'
         args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit(f'{unscored} candidates remain unscored; preserving the existing edition')
-    diagnostic['publish_status'] = 'ready_to_publish'
+    # A quiet day is no failure: publish_pages.py adds no edition for it and refreshes the archive.
+    diagnostic['publish_status'] = 'ready_to_publish' if report['selected_items'] else 'no_stories'
+    if not report['selected_items']:
+        print('::notice::No story selected today; no new edition', file=sys.stderr)
     args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
     args.output.write_text(json.dumps(report, indent=2), encoding='utf-8')
 
