@@ -237,3 +237,15 @@ async def test_a_published_abstract_is_not_imported_as_trusted_text(tmp_path, mo
     assert HOSTILE not in prompted["yesterday"]
     for _, text in seen:
         assert HOSTILE not in unfenced(text)
+
+
+def test_quiet_day_adds_no_edition_and_fills_missing_abstracts(tmp_path):
+    site, path = tmp_path / "site", tmp_path / "report.json"
+    story = {"title": "Paper", "url": URL, "blurb": "machine summary", "source": "arxiv_ma"}
+    path.write_text(json.dumps({"run_date": "2026-12-27", "selected_items": [story]}))
+    publish(path, site, fetch=lambda ids: {})
+    path.write_text(json.dumps({"run_date": "2026-12-28", "selected_items": [], "stub_assembled": False}))
+    publish(path, site, fetch=lambda ids: {ids[0]: "The authors' own abstract."})
+    assert sorted(p.name for p in (site / "editions").iterdir()) == ["2026-12-27.html", "2026-12-27.json"]
+    page = (site / "index.html").read_text()
+    assert "data-abstract" in page and "own abstract." in page and "machine summary" not in page

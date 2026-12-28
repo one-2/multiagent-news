@@ -142,12 +142,19 @@ def build_feed(archive, base_url):
 
 
 def publish(report_path: Path, site: Path, base_url=BASE, fetch=fetch_abstracts):
-    report = clean_report(json.loads(report_path.read_text(encoding='utf-8')))
+    raw = json.loads(report_path.read_text(encoding='utf-8'))
+    day = date.fromisoformat(raw['run_date']).isoformat()
+    # A day with no story gets no edition; the archive is still refreshed.
+    quiet = raw.get('selected_items') == [] and not raw.get('stub_assembled')
+    report = None if quiet else clean_report(raw)
     editions = site / 'editions'
     editions.mkdir(parents=True, exist_ok=True)
-    (editions / f"{report['run_date']}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf-8')
+    if report:
+        (editions / f"{day}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf-8')
     archive = sorted((clean_report(json.loads(p.read_text(encoding='utf-8'))) for p in editions.glob('*.json')),
                      key=lambda x: x['run_date'], reverse=True)
+    if not archive:
+        raise ValueError('no edition to publish')
     for issue in add_abstracts(archive, fetch):
         (editions / f"{issue['run_date']}.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False), encoding='utf-8')
     for issue in archive:
