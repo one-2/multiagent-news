@@ -149,6 +149,10 @@ async def main():
         diagnostic['publish_status'] = 'blocked_fallback'
         args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
         raise SystemExit('The editor fell back to a stub; preserving the existing edition')
+    if not report['candidates']:
+        diagnostic['publish_status'] = 'blocked_no_candidates'
+        args.diagnostics.write_text(json.dumps(diagnostic, indent=2), encoding='utf-8')
+        raise SystemExit('No source gave a candidate; preserving the existing edition')
     unscored = sum(1 for item in report['candidates'] if item['status'] == 'new')
     if unscored:
         diagnostic['publish_status'] = 'blocked_unscored_candidates'
