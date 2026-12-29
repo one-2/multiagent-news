@@ -9,7 +9,8 @@
       "source": "hf_papers",
       "source_name": "arXiv",
       "publication_type": "preprint",
-      "venue": ""
+      "venue": "",
+      "abstract": "Agent swarms promise to scale inference-time compute through parallel exploration, mutual verification, and cumulative collaboration. Yet it remains unclear when swarms outperform individual agents, and which design choices enable effective collaboration. We systematically disentangle communication, workspace, and integration mechanisms across swarms of up to eight coding agents, two frontier and two open-weight models, five benchmarks, and two harnesses. We find that increased parallel activity does not necessarily translate into cumulative progress. Agents concurrently verify peers' work in fewer than 9% of tasks and produce competing file versions in up to 77%, yet build on the winning version in at most 21% of cases. Swarm gains depend on task headroom beyond a single worker: eight workers improve Qwen3.8-27B by 32% on NL2RepoBench, compared with 19% for GLM-5.3-Flash, suggesting stronger workers leave less for peers. Transferring communication guidance from stronger models improves a weaker swarm's reward by about 27 pp, but offers limited and inconsistent benefits for stronger swarms. Surprisingly, swarm organization often matters more than communication richness: restricting frontier swarms to pull-request communication reduces average scores by less than 3%, whereas sharing a workspace can improve scores by up to 2x. Moreover, explicit ownership and stopping rules reduce token consumption by >33% while preserving performance. Together, these findings suggest that effective swarm scaling requires not merely more agents or richer communication, but organizational mechanisms that turn parallel effort into lasting, cumulative contributions."
     },
     {
       "title": "FinMAS: Evaluating Indirect Prompt Injection in Financial Multi-Agent Systems",
@@ -18,7 +19,8 @@
       "source": "arxiv_ma",
       "source_name": "arXiv (cs.MA · cs.GT)",
       "publication_type": "preprint",
-      "venue": ""
+      "venue": "",
+      "abstract": "LLM agents are increasingly deployed as teams, in which some agents read untrusted external data while more privileged agents take consequential actions. We ask how this division of labor changes a system's exposure to indirect prompt injection, where an attacker hides an instruction in the data an agent reads. We introduce FinMAS, a financial multi-agent-system security benchmark: 57 realistic agent tasks across five areas of finance, each paired with injection attacks and scored by a deterministic change in environment state. Every task runs over a single agent and three multi-agent topologies. To explain its results rather than only compare configurations, we factor attack success into reach, whether the injected instruction arrives at the privileged agent, and obedience, whether the agent then acts on it. Moving to a delegated team changes both: it lowers reach but raises obedience, because a relayed instruction arrives as a trusted colleague's request rather than as external data. On Claude Sonnet 4 this raises attack success from 36% to 73%. The obedience rise holds for two of the three models from different vendors (the third already obeys as a single agent), yet the two factors balance differently for each. Whether a team is safer or more exposed than one agent must therefore be measured on the configured system rather than inferred from a model's standalone robustness. Standard ported defenses reduce the attack but do not eliminate it."
     },
     {
       "title": "SwarmZoo: A Diagnostic Benchmark for Multi-Agent HPC Job Scheduling",
@@ -27,7 +29,8 @@
       "source": "arxiv_multiagent",
       "source_name": "arXiv multi-agent research",
       "publication_type": "preprint",
-      "venue": ""
+      "venue": "",
+      "abstract": "Several dispatchers can shorten a job's turnaround time by choosing what to run, where to run it, or how to avoid competing for the same job. An aggregate score cannot distinguish these effects. We introduce SwarmZoo, nine PettingZoo environments that add one mechanism at a time: job ordering, heterogeneous routing, simultaneous dispatch, owned and shared clusters, failures, partial visibility, and self-interested job ownership. The environments share a simulation core with a configurable conflict resolver. Tests compare rewards when failures are disabled and observations and masks when full visibility is restored under matched settings. SwarmZoo-Bench compares heuristics, a decentralized coordination protocol, multi-agent reinforcement learning (MARL), and zero-shot large language model (LLM) agents. It records what each method can observe and replays time-limited solver schedules as references. Identical deterministic dispatchers can lose to random choice because they keep claiming the same job, both on synthetic workloads and on three replayed Parallel Workloads Archive traces. Arbitration accounts for most of the protocol's gain on four shared clusters at moderate load. Under congestion, how agents rank job--cluster pairs also matters. Whether hiding part of the queue helps an uncoordinated rule depends on how correlated its agents' choices are. On all seven multi-agent workloads, two PPO variants have mean turnaround within about 0.6 ticks of random choice. Five times as much training on two workloads does not lower their final sampled means. Three locally served LLMs have higher turnaround than random on both workloads tested and take 0.2--7.6 seconds per tick in a separate latency test. SwarmZoo is a reproducible testbed for locating which mechanism drives a scheduling gain and where learning could add value."
     },
     {
       "title": "InsightLeak: Shared Reasoning Traces Reveal Private Tasks in Multi-Agent Federation",
@@ -36,7 +39,8 @@
       "source": "arxiv_multiagent",
       "source_name": "arXiv multi-agent research",
       "publication_type": "preprint",
-      "venue": ""
+      "venue": "",
+      "abstract": "Sharing reasoning traces lets large language model (LLM) agents transfer experience, but can reveal the private tasks behind them. We present InsightLeak, a study of insight leakage in Federation over Text (FoT), where a server distills agents' traces into a shared library. Experiments across six agent models and three domains show that low verbatim overlap can coexist with substantial source exposure. On Qwen3-32B, BM25 retrieval links 46.7% of uploads to their source among 280 candidate tasks despite only 0.32% corpus 4-gram overlap. Matched deletion reveals that a few source constants and rare words, which we call source anchors, drive direct matching. We turn this finding into a lightweight client filter that uses the contributor's own task to remove these anchors before upload, without another model call. Direct matching drops sharply, and a controlled test recovers no newly sampled numeric facts from the filtered traces. However, an informed attacker with a candidate catalog containing the source, the model family, and the client prompts can match uploads to solutions it generates for each candidate and identify up to 77.8% of filtered uploads. The retained solution language thus carries a second source signal. As partial mitigations, grouping lowers per-record attribution but leaves group exposure, and the support gate stops isolated injections but not collusion. Privacy protection should begin before upload and address both source anchors and recognizable solutions."
     },
     {
       "title": "Co-Optimizing Compute and Network for Fast KV Cache Migration Across LLM Agents",
@@ -45,7 +49,8 @@
       "source": "arxiv_ma",
       "source_name": "arXiv (cs.MA · cs.GT)",
       "publication_type": "preprint",
-      "venue": ""
+      "venue": "",
+      "abstract": "Multi-agent large language model (LLM) services often share long contexts from one specialized model to another. Recomputing the receiver's key-value (KV) cache repeats prefix work, but existing state-of-the-art migration methods repair the cache only on the receiver and leave sender compute idle. We present Handoff, which co-schedules sender compute, network transfer, and receiver compute to achieve high-performance KV cache migration. At each layer, Handoff chooses direct KV reuse, sender-side projection, receiver-side projection, or receiver recomputation. Cache-Ready Operation Selection and Scheduling (CROSS) profiles unsafe choices, searches route assignments using measured costs, and validates complete plans end to end against a task-score gate. It returns the minimum-latency validated plan within the screened space under the profiled cost model. We implement Handoff on vLLM and evaluate it on a two-node cluster with 16 A100-80GB GPUs using nine model pairs from 0.5B to 70B parameters and 10 to 400 Gbps links. At 100 Gbps, Handoff reduces time to first token (TTFT) by up to 80.7% relative to the state-of-the-art methods. Across 21 cases spanning seven model pairs and three datasets, Handoff loses at most 2.1% in absolute task score, while KV projection weights use at most 0.04% of GPU memory."
     }
   ]
 }
