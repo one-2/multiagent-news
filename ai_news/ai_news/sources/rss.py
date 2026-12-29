@@ -154,7 +154,7 @@ def record_scope_reject(item, source_key: str | None) -> None:
     # Tip extracts and editor-found stories carry no date.
     published = getattr(item, 'published_at', None)
     scope_rejects.append({
-        "source": source_key, "url": item.url, "title": item.title,
+        "source": source_key, "url": getattr(item, 'url', None), "title": item.title,
         "summary": (item.summary or "")[:500] or None,
         "published_at": published.isoformat() if published else None,
     })

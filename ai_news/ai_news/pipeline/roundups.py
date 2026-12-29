@@ -39,7 +39,7 @@ from ai_news.llm.provider import LLMProvider, _same_page
 from ai_news.models import Item, ItemStatus, Source
 from ai_news.pipeline.ingest import _record_corroboration
 from ai_news.pipeline.itemops import get_or_create
-from ai_news.sources.rss import is_roundup_issue, matches_scope
+from ai_news.sources.rss import is_roundup_issue, matches_scope, record_scope_reject
 
 logger = logging.getLogger(__name__)
 
@@ -103,12 +103,15 @@ async def explode_roundups(session: AsyncSession, provider: LLMProvider) -> dict
             )
             continue
 
-        kept = [
-            ex for ex in extracts[: config.ROUNDUP_MAX_ITEMS]
-            if not _same_page(ex.url, parent.url)  # belt to the provider-side drop
-            and (not (src.config or {}).get("multiagent_prefilter")
-                 or matches_scope(ex, src.config))  # the source's scope rule
-        ]
+        gated = bool((src.config or {}).get("multiagent_prefilter"))
+        kept = []
+        for ex in extracts[: config.ROUNDUP_MAX_ITEMS]:
+            if _same_page(ex.url, parent.url):  # belt to the provider-side drop
+                continue
+            if gated and not matches_scope(ex, src.config):  # the source's scope rule
+                record_scope_reject(ex, str(src.key))
+                continue
+            kept.append(ex)
         n_created = 0
         for ex in kept:
             # ONE lookup decides child vs. known story: get_or_create's own

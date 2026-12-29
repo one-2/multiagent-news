@@ -9,7 +9,7 @@ from ai_news.models import Item, ItemStatus, Source
 from ai_news.pipeline.roundups import explode_roundups
 from importlib import import_module
 from ai_news.sources.base import RawItem
-from ai_news.sources.rss import apply_prefilter
+from ai_news.sources.rss import apply_prefilter, scope_rejects
 from ai_news.sources.seed import SEED_SOURCES
 
 ingest = import_module('ai_news.pipeline.ingest')
@@ -115,7 +115,10 @@ async def test_roundup_issue_is_unpacked_and_only_its_stories_are_gated(session,
     monkeypatch.setattr(ingest, 'get_adapter', lambda kind: Adapter())
     monkeypatch.setattr(ingest, 'has_adapter', lambda kind: True)
     await ingest.ingest(session)
+    scope_rejects.clear()
     await explode_roundups(session, Provider())
+    assert [(r['source'], r['url'], r['title']) for r in scope_rejects] == [
+        ('importai', 'https://example.org/story-1', 'A robot vacuum')]
     rows = dict((await session.execute(select(Item.title, Item.status))).all())
     # The issue itself is out of scope: stored for extraction, never a candidate.
     assert rows == {'Import AI 478': ItemStatus.DROPPED, 'A team of AI agents': ItemStatus.NEW}
