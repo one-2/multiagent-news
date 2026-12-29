@@ -87,6 +87,7 @@ async def replay(args, keys, snapshots, specs, database_url):
     from ai_news.pipeline.run import run_daily
     from ai_news.sources import github_releases, hackernews, hf_papers, html, rss
     from ai_news.sources.web_search import scout_checks
+    from ai_news.sources.rss import scope_rejects
     from ai_news.pipeline import itemops
     from ai_news.pipeline.ingest import source_outcomes
     from datetime import datetime
@@ -199,6 +200,7 @@ async def replay(args, keys, snapshots, specs, database_url):
 
         provider = get_provider() if args.live else StubProvider()
         scout_checks.clear()
+        scope_rejects.clear()
         # Offline, the scout adapter reads the recorded results and pages.
         scout_patches = [] if args.live or not scout_keys else [
             patch("ai_news.llm.provider.get_provider", lambda: SimpleNamespace(search_web=cached_search)),
@@ -233,6 +235,7 @@ async def replay(args, keys, snapshots, specs, database_url):
                     **summary.as_dict(),
                     "source_outcomes": dict(source_outcomes),
                     "scout_checks": list(scout_checks),
+                    "scope_rejects": list(scope_rejects),
                     "provider": provider.name,
                     "lookback_days": args.lookback_days,
                     "usage_records": len(usage),
