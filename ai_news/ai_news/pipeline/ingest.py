@@ -25,7 +25,7 @@ from ai_news.sources import get_adapter, has_adapter
 from ai_news.sources.base import (
     RawItem, first_read_scope, strip_tracking_params, to_utc,
 )
-from ai_news.sources.rss import is_roundup_issue, matches_scope
+from ai_news.sources.rss import is_roundup_issue, matches_scope, record_scope_reject
 from ai_news.sources.x_stats import record_x_ingest_stats
 
 logger = logging.getLogger(__name__)
@@ -262,6 +262,7 @@ async def ingest(session: AsyncSession) -> list[Item]:
                 scope = {"multiagent_prefilter": "strict", **scope}
             in_scope = not scope.get("multiagent_prefilter") or matches_scope(ri, scope)
             if not in_scope and not is_roundup_issue(ri, scope):
+                record_scope_reject(ri, str(source.key))
                 continue
             if len(ri.url) > _MAX_URL_LEN:
                 # Truncating a URL corrupts the link (and we never store an

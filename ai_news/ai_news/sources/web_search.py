@@ -45,7 +45,8 @@ async def _check_link(item: RawItem) -> str:
     from ai_news.sources.html import _article_metadata
 
     if parse_status_url(item.url):
-        return "x_post_unchecked"  # the X lookup verifies these later
+        item.summary = None  # the X lookup reads the post later
+        return "x_post_unchecked"
     if not _fetchable_page_url(item.url):
         return "rejected_refused_url"
     try:
@@ -66,24 +67,32 @@ async def _check_link(item: RawItem) -> str:
     return "verified" if description else "no_page_summary"
 
 
-async def _verify(items: list[RawItem], key: str) -> list[RawItem]:
+def _record(key: str, item: RawItem, outcome: str, reported: datetime | None) -> None:
+    scout_checks.append({
+        "source": key, "url": item.url, "title": item.title, "outcome": outcome,
+        "reported_date": reported.isoformat() if reported else None,
+        "published_at": item.published_at.isoformat() if item.published_at else None,
+    })
+
+
+async def _verify(items: list[RawItem], key: str, since: datetime | None) -> list[RawItem]:
     sem = asyncio.Semaphore(4)
 
     async def one(item):
         reported = item.published_at
         async with sem:
             outcome = await _check_link(item)
-        scout_checks.append({
-            "source": key, "url": item.url, "title": item.title, "outcome": outcome,
-            "reported_date": reported.isoformat() if reported else None,
-            "published_at": item.published_at.isoformat() if item.published_at else None,
-        })
-        return None if outcome.startswith("rejected") else item
+        # The page's own date can show that a result is stale.
+        if not outcome.startswith("rejected") and not filter_since([item], since):
+            outcome = "rejected_stale"
+        _record(key, item, outcome, reported)
+        return outcome, item
 
-    kept = [i for i in await asyncio.gather(*(one(i) for i in items)) if i]
-    if len(kept) < len(items):
-        note_anomaly("fetch", f"web scout {key}: {len(items) - len(kept)} dead or refused link(s) rejected")
-    return kept
+    checked = await asyncio.gather(*(one(i) for i in items))
+    bad = sum(o in ("rejected_dead_link", "rejected_refused_url") for o, _ in checked)
+    if bad:
+        note_anomaly("fetch", f"web scout {key}: {bad} dead or refused link(s) rejected")
+    return [item for outcome, item in checked if not outcome.startswith("rejected")]
 
 
 @source_adapter
@@ -168,8 +177,16 @@ class WebSearchAdapter(SourceAdapter):
         # The cap is the provider's: the Luna scout reads wider and keeps more
         # (SCOUT_OPENROUTER_MAX_RESULTS) than the Claude one (WEB_SEARCH_MAX_RESULTS).
         cap = getattr(provider, "scout_result_cap", None)
-        items = filter_since(items, since)[: cap() if cap else config.WEB_SEARCH_MAX_RESULTS]
+        limit = cap() if cap else config.WEB_SEARCH_MAX_RESULTS
+        fresh = filter_since(items, since)
+        key = re.sub(r"[^a-zA-Z0-9_.-]", "?", str(source.key))[:80]
+        fresh_ids = {id(i) for i in fresh}
+        for item in items:
+            if id(item) not in fresh_ids:
+                _record(key, item, "rejected_stale", item.published_at)
+        for item in fresh[limit:]:
+            _record(key, item, "rejected_over_cap", item.published_at)
+        items = fresh[:limit]
         if config.SCOUT_VERIFY_URLS:
-            # The page's own date can show that a result is stale.
-            items = filter_since(await _verify(items, re.sub(r"[^a-zA-Z0-9_.-]", "?", str(source.key))[:80]), since)
+            items = await _verify(items, key, since)
         return items

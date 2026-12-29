@@ -67,6 +67,8 @@ def add_selection_report(diagnostic, report, specs):
             diagnostic['sources'][key]['outcome'] = outcome
     diagnostic['scout_checks'] = [{**row, 'url': public_url(row.get('url'))}
                                   for row in report.get('scout_checks', [])]
+    diagnostic['scope_rejects'] = [{**row, 'url': public_url(row.get('url'))}
+                                   for row in report.get('scope_rejects', [])]
     diagnostic['run_date'] = report.get('run_date')
     diagnostic['summary'].update({'candidates': len(rows), 'outcomes': dict(Counter(r['outcome'] for r in rows)),
                                   'selected': len(report.get('selected_items', [])),

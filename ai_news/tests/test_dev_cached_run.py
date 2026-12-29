@@ -48,3 +48,31 @@ def test_public_history_is_imported_for_duplicate_suppression(tmp_path):
     )
     report = json.loads(result.stdout)
     assert all(x['url'] != old_url for x in report['selected_items'])
+
+
+def test_offline_replay_of_hacker_news_and_scout_results(tmp_path):
+    from datetime import datetime, timezone
+    from ai_news.sources.seed import SEED_SOURCES
+
+    root = Path(__file__).resolve().parents[1]
+    scout = next(s['key'] for s in SEED_SOURCES if str(s['type']) == 'web_search')
+    now = datetime.now(timezone.utc)
+    (tmp_path / 'hackernews.bin').write_text(json.dumps({'hits': [{
+        'objectID': '1', 'title': 'Multi-agent systems', 'url': 'https://example.org/hn',
+        'points': 900, 'created_at_i': int(now.timestamp())}]}))
+    (tmp_path / f'{scout}.bin').write_text(json.dumps([
+        {'url': 'https://example.org/read', 'title': 'Multi-agent study',
+         'page_html': '<meta property="og:description" content="Multi-agent systems.">'},
+        {'url': 'https://example.org/unread', 'title': 'Multi-agent claim', 'summary': 'model words'},
+    ]))
+    env = os.environ.copy()
+    env.update(ANTHROPIC_API_KEY='', DATABASE_URL='invalid://must-not-use')
+    result = subprocess.run(
+        [sys.executable, str(root / 'scripts/dev_cached_run.py'), '--keys', f'hackernews,{scout}',
+         '--cache-dir', str(tmp_path)],
+        cwd=root, env=env, capture_output=True, text=True, timeout=90, check=True,
+    )
+    report = json.loads(result.stdout)
+    assert report['source_outcomes']['hackernews']['returned'] == 1
+    assert {c['url']: c['outcome'] for c in report['scout_checks']} == {
+        'https://example.org/read': 'verified', 'https://example.org/unread': 'unverified'}

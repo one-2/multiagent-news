@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections import deque
 from datetime import datetime, timezone
 from html import unescape
 from time import struct_time
@@ -145,6 +146,20 @@ def is_roundup_issue(item, config: dict | None) -> bool:
         return True
 
 
+# Items the scope rule dropped, with their evidence and dates, for run reports.
+scope_rejects: deque[dict] = deque(maxlen=2000)
+
+
+def record_scope_reject(item, source_key: str | None) -> None:
+    # Tip extracts and editor-found stories carry no date.
+    published = getattr(item, 'published_at', None)
+    scope_rejects.append({
+        "source": source_key, "url": item.url, "title": item.title,
+        "summary": (item.summary or "")[:500] or None,
+        "published_at": published.isoformat() if published else None,
+    })
+
+
 def apply_prefilter(items: list, config: dict | None) -> list:
     """Opt-in keyword triage: ``multiagent_prefilter`` is True (broad) or "strict"."""
     mode = (config or {}).get("multiagent_prefilter")
@@ -152,8 +167,13 @@ def apply_prefilter(items: list, config: dict | None) -> list:
         return items
     # A roundup issue is kept whatever its short feed summary says: the stories
     # it links are gated one by one after extraction.
-    return [item for item in items
-            if is_roundup_issue(item, config) or matches_scope(item, config)]
+    kept = []
+    for item in items:
+        if is_roundup_issue(item, config) or matches_scope(item, config):
+            kept.append(item)
+        else:
+            record_scope_reject(item, getattr(item, "source_key", None))
+    return kept
 
 
 def matches_scope(item, config: dict) -> bool:
