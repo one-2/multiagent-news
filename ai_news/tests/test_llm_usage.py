@@ -723,3 +723,47 @@ async def test_note_usage_journals_before_any_flush(session):
     p._append_usage("claude-sonnet-5-5", False, {"input_tokens": 1})
     (on_disk,) = outbox.pending(db.database_url())
     assert on_disk["id"] == p.drain_usage()[0]["id"]
+
+
+async def test_unjournalled_usage_survives_rollback(session, monkeypatch, tmp_path):
+    blocked = tmp_path / "not_a_directory"
+    blocked.write_text("")
+    monkeypatch.setattr(config, "LLM_USAGE_OUTBOX_DIR", str(blocked))
+    prov = _LedgerProvider([_record()])
+    session.add(Item(url="http://half/2", title="half", status=ItemStatus.NEW))
+    await session.flush()
+    assert await flush_llm_usage(session, prov) == 1
+    await session.rollback()
+
+    assert await flush_llm_usage(session, prov) == 1
+    await session.commit()
+    assert await flush_llm_usage(session, prov) == 0
+    assert len((await session.execute(select(LlmUsage))).scalars().all()) == 1
+    assert outbox.pending(db.database_url()) == []
+
+
+async def test_empty_drain_writes_nothing(session):
+    assert await flush_llm_usage(session, _LedgerProvider([])) == 0
+
+
+async def test_zero_count_record_is_written_once(session):
+    zero = _record(input_tokens=0, output_tokens=0, cost_usd=0.0)
+    assert await flush_llm_usage(session, _LedgerProvider([zero])) == 1
+    await session.commit()
+    assert await flush_llm_usage(session, StubProvider()) == 0
+
+
+async def test_unclosed_journal_file_is_set_aside(session):
+    folder = outbox.directory(db.database_url())
+    folder.mkdir(parents=True)
+    (folder / "cut.json").write_text('{"id": "')
+    assert await flush_llm_usage(session, StubProvider()) == 0
+    assert (folder / "cut.bad").exists()
+
+
+async def test_special_tokens_in_model_text_are_kept(session):
+    model = 'x<|im_end|></s>"\n'
+    assert outbox.put(_record(model=model), db.database_url())
+    assert await flush_llm_usage(session, StubProvider()) == 1
+    await session.commit()
+    assert (await session.execute(select(LlmUsage.model))).scalar_one() == model
