@@ -1,7 +1,9 @@
 """Source outcomes and web-scout link checks, offline."""
 
+import asyncio
 import importlib
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from types import SimpleNamespace
 
 import httpx
@@ -10,7 +12,7 @@ import pytest
 from ai_news import config
 from ai_news.anomalies import drain_anomalies
 from ai_news.pipeline import itemops
-from ai_news.sources import rss, web_search
+from ai_news.sources import github_releases, hf_papers, rss, web_search
 from ai_news.sources.base import RawItem
 
 ingest = importlib.import_module("ai_news.pipeline.ingest")
@@ -47,20 +49,83 @@ async def test_rss_outcome_separates_failure_from_no_news(monkeypatch, answer, s
     drain_anomalies()
 
 
-async def test_feed_with_only_old_entries_differs_from_an_empty_feed(monkeypatch):
-    old = (b"<item><title>t</title><link>https://example.org/%d</link>"
-           b"<pubDate>Wed, 01 Jan 2020 12:00:00 GMT</pubDate></item>")
-    outcomes = []
-    for entries in (b"", old % 1 + old % 2):
-        async def get(url, _body=entries, **kwargs):
-            return httpx.Response(200, content=b'<rss version="2.0"><channel>%s</channel></rss>' % _body)
+def _feed(old=0, fresh=0):
+    item = "<item><title>t</title><link>https://example.org/%s</link><pubDate>%s</pubDate></item>"
+    body = "".join(item % (f"old{i}", "Wed, 01 Jan 2020 12:00:00 GMT") for i in range(old))
+    body += "".join(item % (f"new{i}", format_datetime(NOW)) for i in range(fresh))
+    return f'<rss version="2.0"><channel>{body}</channel></rss>'.encode()
 
-        monkeypatch.setattr(rss, "get_with_retry", get)
-        source = SimpleNamespace(key="feed", type="rss", config={}, url="https://example.org/feed")
-        await ingest._fetch_source(source, None)
-        outcomes.append(ingest.source_outcomes["feed"])
-    assert [(o["status"], o["returned"], o["too_old"]) for o in outcomes] == [
-        ("empty", 0, 0), ("empty", 0, 2)]
+
+def _counts(key):
+    outcome = ingest.source_outcomes[key]
+    return outcome["status"], outcome["returned"], outcome["too_old"]
+
+
+@pytest.mark.parametrize("old, fresh, expected", [
+    (0, 0, ("empty", 0, 0)),
+    (2, 0, ("empty", 0, 2)),
+    (2, 1, ("ok", 1, 2)),
+])
+async def test_feed_counts_only_its_old_entries(monkeypatch, old, fresh, expected):
+    async def get(url, **kwargs):
+        return httpx.Response(200, content=_feed(old, fresh))
+
+    monkeypatch.setattr(rss, "get_with_retry", get)
+    source = SimpleNamespace(key="feed", type="rss", config={}, url="https://example.org/feed")
+    await ingest._fetch_source(source, None)
+    assert _counts("feed") == expected
+    drain_anomalies()
+
+
+async def test_concurrent_sources_keep_separate_old_counts(monkeypatch):
+    feeds = {"https://example.org/one": _feed(old=1, fresh=1),
+             "https://example.org/three": _feed(old=3)}
+    started, both = [], asyncio.Event()
+
+    async def get(url, **kwargs):
+        started.append(url)
+        if len(started) == len(feeds):
+            both.set()
+        await asyncio.wait_for(both.wait(), 5)  # both counts are open at once
+        return httpx.Response(200, content=feeds[url])
+
+    monkeypatch.setattr(rss, "get_with_retry", get)
+    await asyncio.gather(*[
+        ingest._fetch_source(SimpleNamespace(key=key, type="rss", config={},
+                                             url=f"https://example.org/{key}"), None)
+        for key in ("one", "three")])
+    assert _counts("one") == ("ok", 1, 1)
+    assert _counts("three") == ("empty", 0, 3)
+    drain_anomalies()
+
+
+def _release(tag, date):
+    return {"draft": False, "prerelease": False, "name": f"v{tag}", "body": "Adds subagents.",
+            "published_at": date,
+            "html_url": f"https://github.com/MoonshotAI/kimi-code/releases/tag/v{tag}"}
+
+
+def _paper(number, date):
+    return {"paper": {"id": f"2601.0000{number}", "title": "A multi-agent system",
+                      "summary": "Multi-agent LLM coordination.",
+                      "publishedAt": date, "submittedOnDailyAt": date}}
+
+
+@pytest.mark.parametrize("module, kind, row", [
+    (github_releases, "github_releases", _release),
+    (hf_papers, "hf_papers", _paper),
+])
+async def test_json_adapters_count_their_old_entries(monkeypatch, module, kind, row):
+    old = "2020-01-01T12:00:00Z"
+    rows = [row(1, old), row(2, old), row(3, NOW.isoformat())]
+
+    async def get(url, **kwargs):
+        return httpx.Response(200, json=rows)
+
+    monkeypatch.setattr(module, "get_with_retry", get)
+    source = SimpleNamespace(key=kind, type=kind, config={}, url="https://example.org/api")
+    await ingest._fetch_source(source, None)
+    assert _counts(kind) == ("ok", 1, 2)
     drain_anomalies()
 
 
