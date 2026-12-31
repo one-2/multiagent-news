@@ -23,7 +23,7 @@ from ai_news.anomalies import capture, note_anomaly
 from ai_news.models import Item, ItemStatus, Source, SourceCursor, ITEM_AUTHOR_MAX_LEN
 from ai_news.sources import get_adapter, has_adapter
 from ai_news.sources.base import (
-    RawItem, first_read_scope, strip_tracking_params, to_utc,
+    RawItem, count_too_old, first_read_scope, strip_tracking_params, to_utc,
 )
 from ai_news.sources.rss import is_roundup_issue, matches_scope, record_scope_reject
 from ai_news.sources.x_stats import record_x_ingest_stats
@@ -133,7 +133,7 @@ def _record_corroboration(
 
 
 async def _fetch_source(source: Source, cursor: SourceCursor | None) -> tuple[Source, list[RawItem]]:
-    with capture() as notes:
+    with capture() as notes, count_too_old() as too_old:
         source, items = await _read_source(source, cursor)
     if notes:
         status = "partial" if items else "failed"
@@ -143,6 +143,7 @@ async def _fetch_source(source: Source, cursor: SourceCursor | None) -> tuple[So
         "status": status,
         "returned": len(items),
         "undated": sum(i.published_at is None for i in items),
+        "too_old": too_old[0],
         "notes": notes,
     }
     return source, items
