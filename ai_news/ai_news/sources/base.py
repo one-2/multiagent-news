@@ -558,6 +558,30 @@ async def resolve_short_urls(urls: list[str]) -> dict[str, str]:
     return out
 
 
+# Entries the adapter call in progress dropped as older than its window. A list,
+# so an adapter's own sub-tasks add to the same count.
+_too_old: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar(
+    "ai_news_too_old", default=None
+)
+
+
+@contextmanager
+def count_too_old():
+    """Count the entries dropped for age inside the block: ``[count]``."""
+    count = [0]
+    token = _too_old.set(count)
+    try:
+        yield count
+    finally:
+        _too_old.reset(token)
+
+
+def note_too_old(n: int = 1) -> None:
+    count = _too_old.get()
+    if count is not None:
+        count[0] += n
+
+
 def filter_since(items: list[RawItem], since: datetime | None) -> list[RawItem]:
     """Keep items newer than ``since``; always keep undated items.
 
@@ -570,7 +594,9 @@ def filter_since(items: list[RawItem], since: datetime | None) -> list[RawItem]:
     if since is None:
         return items
     since = to_utc(since)
-    return [it for it in items if it.published_at is None or _newer_than(to_utc(it.published_at), since)]
+    kept = [it for it in items if it.published_at is None or _newer_than(to_utc(it.published_at), since)]
+    note_too_old(len(items) - len(kept))
+    return kept
 
 
 def _newer_than(published: datetime, since: datetime) -> bool:

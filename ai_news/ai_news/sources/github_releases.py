@@ -6,7 +6,7 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from ai_news.anomalies import note_anomaly
-from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, source_adapter, to_utc
+from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, note_too_old, source_adapter, to_utc
 
 logger = logging.getLogger(__name__)
 _TERMS = re.compile(r'\b(?:sub[ -]?agents?|multi[ -]?agents?|agent[ -]?swarms?|agent[ -]?orchestrat\w*|agent[ -]?teams?)\b', re.I)
@@ -36,8 +36,10 @@ def parse_releases(content, source_key='kimi_code', since=None):
         if (parsed_url.scheme != 'https' or parsed_url.hostname != 'github.com'
                 or parsed_url.username is not None or parsed_url.password is not None
                 or not parsed_url.path.startswith('/MoonshotAI/kimi-code/releases/tag/')
-                or parsed_url.query or parsed_url.fragment or not title.strip() or url in seen
-                or (since and published <= to_utc(since))):
+                or parsed_url.query or parsed_url.fragment or not title.strip() or url in seen):
+            continue
+        if since and published <= to_utc(since):
+            note_too_old()
             continue
         seen.add(url)
         # Preserve the relevant changelog lines for the editor, with a hard cap.

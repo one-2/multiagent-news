@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timezone
 
 from ai_news.anomalies import note_anomaly
-from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, source_adapter, to_utc
+from ai_news.sources.base import RawItem, SourceAdapter, get_with_retry, note_too_old, source_adapter, to_utc
 from ai_news.sources.rss import apply_prefilter
 
 logger = logging.getLogger(__name__)
@@ -36,6 +36,7 @@ def parse_daily_papers(content, source_key='hf_papers', since=None):
         if not isinstance(paper_id, str) or not _ID.fullmatch(paper_id) or not isinstance(title, str) or not title.strip() or not published or not featured:
             continue
         if since and featured <= to_utc(since):
+            note_too_old()
             continue
         if not isinstance(abstract, str):
             continue

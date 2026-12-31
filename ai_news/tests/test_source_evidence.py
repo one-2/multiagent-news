@@ -47,6 +47,23 @@ async def test_rss_outcome_separates_failure_from_no_news(monkeypatch, answer, s
     drain_anomalies()
 
 
+async def test_feed_with_only_old_entries_differs_from_an_empty_feed(monkeypatch):
+    old = (b"<item><title>t</title><link>https://example.org/%d</link>"
+           b"<pubDate>Wed, 01 Jan 2020 12:00:00 GMT</pubDate></item>")
+    outcomes = []
+    for entries in (b"", old % 1 + old % 2):
+        async def get(url, _body=entries, **kwargs):
+            return httpx.Response(200, content=b'<rss version="2.0"><channel>%s</channel></rss>' % _body)
+
+        monkeypatch.setattr(rss, "get_with_retry", get)
+        source = SimpleNamespace(key="feed", type="rss", config={}, url="https://example.org/feed")
+        await ingest._fetch_source(source, None)
+        outcomes.append(ingest.source_outcomes["feed"])
+    assert [(o["status"], o["returned"], o["too_old"]) for o in outcomes] == [
+        ("empty", 0, 0), ("empty", 0, 2)]
+    drain_anomalies()
+
+
 async def test_scout_links_are_checked_before_summaries_count(monkeypatch):
     pages = {
         "https://example.org/good": '<meta property="og:title" content="Real title">'
